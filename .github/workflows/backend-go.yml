@@ -26,6 +26,8 @@ jobs:
           cache-dependency-path: backend-go/go.sum
       - name: gofmt
         run: test -z "$(gofmt -l .)" || { gofmt -l .; exit 1; }
+      - name: sqlc diff
+        run: go tool sqlc diff
       - run: go vet ./...
       - run: go test -race ./...
       - run: go build -o /dev/null ./cmd/api
