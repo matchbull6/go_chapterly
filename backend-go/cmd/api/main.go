@@ -20,6 +20,7 @@ import (
 	"github.com/matchbull6/go_chapterly/backend-go/internal/health"
 	"github.com/matchbull6/go_chapterly/backend-go/internal/httpx"
 	"github.com/matchbull6/go_chapterly/backend-go/internal/postgres"
+	"github.com/matchbull6/go_chapterly/backend-go/internal/users"
 )
 
 const (
@@ -80,7 +81,8 @@ func run() error {
 		Secure:      cfg.CookieSecure,
 		RefreshPath: apiPrefix + "/auth",
 	}).Routes(api)
-	mux.Handle(apiPrefix+"/", http.StripPrefix(apiPrefix, api))
+	users.NewHandler(db.New(pool)).Routes(api)
+	mux.Handle(apiPrefix+"/", http.StripPrefix(apiPrefix, authSvc.Authenticate(api)))
 
 	srv := &http.Server{
 		Handler:           httpx.Chain(mux, httpx.RequestID, httpx.Logger, httpx.Recover),

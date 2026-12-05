@@ -4,10 +4,9 @@ import (
 	"net/http"
 	"net/netip"
 	"strings"
-	"time"
 
-	"github.com/matchbull6/go_chapterly/backend-go/internal/db"
 	"github.com/matchbull6/go_chapterly/backend-go/internal/httpx"
+	"github.com/matchbull6/go_chapterly/backend-go/internal/users"
 )
 
 const (
@@ -47,18 +46,7 @@ type LoginRequest struct {
 }
 
 type AuthResponse struct {
-	User UserResponse `json:"user"`
-}
-
-type UserResponse struct {
-	ID          string    `json:"id"`
-	Username    string    `json:"username"`
-	DisplayName string    `json:"display_name"`
-	Email       string    `json:"email"`
-	Avatar      *string   `json:"avatar"`
-	Bio         string    `json:"bio"`
-	Role        string    `json:"role"`
-	CreatedAt   time.Time `json:"created_at"`
+	User users.Response `json:"user"`
 }
 
 func (h *Handler) register(w http.ResponseWriter, r *http.Request, req RegisterRequest) (AuthResponse, error) {
@@ -67,7 +55,7 @@ func (h *Handler) register(w http.ResponseWriter, r *http.Request, req RegisterR
 		return AuthResponse{}, err
 	}
 	h.setCookies(w, sess)
-	return AuthResponse{User: newUserResponse(sess.User)}, nil
+	return AuthResponse{User: users.NewResponse(sess.User)}, nil
 }
 
 func (h *Handler) login(w http.ResponseWriter, r *http.Request, req LoginRequest) (AuthResponse, error) {
@@ -76,7 +64,7 @@ func (h *Handler) login(w http.ResponseWriter, r *http.Request, req LoginRequest
 		return AuthResponse{}, err
 	}
 	h.setCookies(w, sess)
-	return AuthResponse{User: newUserResponse(sess.User)}, nil
+	return AuthResponse{User: users.NewResponse(sess.User)}, nil
 }
 
 func (h *Handler) setCookies(w http.ResponseWriter, s Session) {
@@ -110,16 +98,4 @@ func clientFrom(r *http.Request) Client {
 		c.IP = &ip
 	}
 	return c
-}
-
-func newUserResponse(u db.User) UserResponse {
-	return UserResponse{
-		ID:          u.ID.String(),
-		Username:    u.Username,
-		DisplayName: u.DisplayName,
-		Email:       u.Email,
-		Bio:         u.Bio,
-		Role:        u.Role,
-		CreatedAt:   u.CreatedAt.UTC(),
-	}
 }
