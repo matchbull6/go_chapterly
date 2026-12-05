@@ -1,4 +1,4 @@
-module library-site/backend
+module github.com/matchbull6/go_chapterly/backend-go
 
 go 1.27.3
 

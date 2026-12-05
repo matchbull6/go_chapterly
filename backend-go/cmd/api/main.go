@@ -12,8 +12,8 @@ import (
 
 	"github.com/joho/godotenv"
 
-	"library-site/backend/internal/config"
-	"library-site/backend/internal/health"
+	"github.com/matchbull6/go_chapterly/backend-go/internal/config"
+	"github.com/matchbull6/go_chapterly/backend-go/internal/health"
 )
 
 func main() {
