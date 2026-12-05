@@ -3,44 +3,68 @@ package config
 import (
 	"log/slog"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/require"
 )
 
-const testDatabaseURL = "postgres://u:p@localhost:5432/db"
+const (
+	testDatabaseURL = "postgres://u:p@localhost:5432/db"
+	testJWTSecret   = "0123456789abcdef0123456789abcdef"
+)
+
+var keys = []string{
+	"APP_ENV", "HTTP_ADDR", "LOG_LEVEL", "DATABASE_URL", "MIGRATE_ON_START",
+	"JWT_SECRET", "ACCESS_TOKEN_TTL", "REFRESH_TOKEN_TTL", "COOKIE_SECURE",
+}
+
+func setRequired(t *testing.T) {
+	for _, k := range keys {
+		t.Setenv(k, "")
+	}
+	t.Setenv("DATABASE_URL", testDatabaseURL)
+	t.Setenv("JWT_SECRET", testJWTSecret)
+}
 
 func TestLoadDefaults(t *testing.T) {
-	t.Setenv("APP_ENV", "")
-	t.Setenv("HTTP_ADDR", "")
-	t.Setenv("LOG_LEVEL", "")
-	t.Setenv("DATABASE_URL", testDatabaseURL)
-	t.Setenv("MIGRATE_ON_START", "")
+	setRequired(t)
 
 	cfg, err := Load()
 	require.NoError(t, err)
 	require.Equal(t, Config{
-		Env:         EnvDev,
-		HTTPAddr:    ":8080",
-		LogLevel:    slog.LevelInfo,
-		DatabaseURL: testDatabaseURL,
+		Env:             EnvDev,
+		HTTPAddr:        ":8080",
+		LogLevel:        slog.LevelInfo,
+		DatabaseURL:     testDatabaseURL,
+		JWTSecret:       testJWTSecret,
+		AccessTokenTTL:  15 * time.Minute,
+		RefreshTokenTTL: 720 * time.Hour,
+		CookieSecure:    true,
 	}, cfg)
 }
 
 func TestLoadFromEnv(t *testing.T) {
+	setRequired(t)
 	t.Setenv("APP_ENV", "prod")
 	t.Setenv("HTTP_ADDR", "127.0.0.1:9000")
 	t.Setenv("LOG_LEVEL", "debug")
-	t.Setenv("DATABASE_URL", testDatabaseURL)
 	t.Setenv("MIGRATE_ON_START", "true")
+	t.Setenv("ACCESS_TOKEN_TTL", "1h")
+	t.Setenv("REFRESH_TOKEN_TTL", "24h")
+	t.Setenv("COOKIE_SECURE", "false")
 
 	cfg, err := Load()
 	require.NoError(t, err)
 	require.Equal(t, Config{
-		Env:            EnvProd,
-		HTTPAddr:       "127.0.0.1:9000",
-		LogLevel:       slog.LevelDebug,
-		DatabaseURL:    testDatabaseURL,
-		MigrateOnStart: true,
+		Env:             EnvProd,
+		HTTPAddr:        "127.0.0.1:9000",
+		LogLevel:        slog.LevelDebug,
+		DatabaseURL:     testDatabaseURL,
+		MigrateOnStart:  true,
+		JWTSecret:       testJWTSecret,
+		AccessTokenTTL:  time.Hour,
+		RefreshTokenTTL: 24 * time.Hour,
+		CookieSecure:    false,
 	}, cfg)
 }
 
@@ -52,14 +76,16 @@ func TestLoadInvalid(t *testing.T) {
 		{"unknown log level", "LOG_LEVEL", "verbose"},
 		{"missing database url", "DATABASE_URL", ""},
 		{"bad migrate flag", "MIGRATE_ON_START", "maybe"},
+		{"missing jwt secret", "JWT_SECRET", ""},
+		{"short jwt secret", "JWT_SECRET", "short"},
+		{"bad access ttl", "ACCESS_TOKEN_TTL", "15"},
+		{"negative refresh ttl", "REFRESH_TOKEN_TTL", "-1h"},
+		{"bad cookie flag", "COOKIE_SECURE", "yes please"},
 	}
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			t.Setenv("APP_ENV", "")
-			t.Setenv("LOG_LEVEL", "")
-			t.Setenv("DATABASE_URL", testDatabaseURL)
-			t.Setenv("MIGRATE_ON_START", "")
+			setRequired(t)
 			t.Setenv(tt.key, tt.value)
 
 			_, err := Load()

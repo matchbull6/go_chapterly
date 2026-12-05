@@ -153,6 +153,20 @@ func TestHandleEmptyRequest(t *testing.T) {
 	assert.JSONEq(t, `{"id":"42"}`, rec.Body.String())
 }
 
+func TestHandleW(t *testing.T) {
+	h := HandleW(http.StatusOK, func(w http.ResponseWriter, _ *http.Request, _ Empty) (createResp, error) {
+		http.SetCookie(w, &http.Cookie{Name: "session", Value: "abc"})
+		return createResp{ID: "1"}, nil
+	})
+
+	rec := httptest.NewRecorder()
+	h.ServeHTTP(rec, httptest.NewRequest(http.MethodPost, "/", nil))
+
+	require.Equal(t, http.StatusOK, rec.Code)
+	assert.Equal(t, "session=abc", rec.Header().Get("Set-Cookie"))
+	assert.JSONEq(t, `{"id":"1"}`, rec.Body.String())
+}
+
 func TestHandleNoContent(t *testing.T) {
 	h := Handle(http.StatusNoContent, func(*http.Request, Empty) (Empty, error) {
 		return Empty{}, nil

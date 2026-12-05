@@ -13,9 +13,12 @@ import (
 	"github.com/matchbull6/go_chapterly/backend-go/internal/auth"
 )
 
+const refreshPath = "/api/v1/auth"
+
 func newServer(t *testing.T) http.Handler {
+	svc, _ := newService(t)
 	mux := http.NewServeMux()
-	auth.NewHandler(newService(t)).Routes(mux)
+	auth.NewHandler(svc, auth.CookieConfig{Secure: true, RefreshPath: refreshPath}).Routes(mux)
 	return mux
 }
 
@@ -45,10 +48,12 @@ func TestRegisterHandler(t *testing.T) {
 	assert.Equal(t, "user", user["role"])
 	assert.NotEmpty(t, user["created_at"])
 	assert.NotContains(t, user, "password_hash")
+	assertAuthCookies(t, rec)
 
 	rec = postJSON(srv, "/auth/register", `{"display_name":"Other","email":"JOHN@example.com","password":"secret123"}`)
 	assert.Equal(t, http.StatusConflict, rec.Code)
 	assert.JSONEq(t, `{"code":"CONFLICT","message":"Email is taken"}`, rec.Body.String())
+	assert.Empty(t, rec.Result().Cookies())
 }
 
 func TestRegisterHandlerValidation(t *testing.T) {
@@ -64,4 +69,47 @@ func TestRegisterHandlerValidation(t *testing.T) {
 			"password": "must be at least 8 characters"
 		}
 	}`, rec.Body.String())
+}
+
+func TestLoginHandler(t *testing.T) {
+	srv := newServer(t)
+	rec := postJSON(srv, "/auth/register", `{"display_name":"John Doe","email":"john@example.com","password":"secret123"}`)
+	require.Equal(t, http.StatusCreated, rec.Code, rec.Body.String())
+
+	rec = postJSON(srv, "/auth/login", `{"login":"john@example.com","password":"secret123"}`)
+	require.Equal(t, http.StatusOK, rec.Code, rec.Body.String())
+	var body map[string]map[string]any
+	require.NoError(t, json.Unmarshal(rec.Body.Bytes(), &body))
+	assert.Equal(t, "john@example.com", body["user"]["email"])
+	assertAuthCookies(t, rec)
+
+	rec = postJSON(srv, "/auth/login", `{"login":"john@example.com","password":"wrong-password"}`)
+	assert.Equal(t, http.StatusUnauthorized, rec.Code)
+	assert.JSONEq(t, `{"code":"INVALID_CREDENTIALS","message":"Invalid login or password"}`, rec.Body.String())
+	assert.Empty(t, rec.Result().Cookies())
+}
+
+func assertAuthCookies(t *testing.T, rec *httptest.ResponseRecorder) {
+	t.Helper()
+	cookies := map[string]*http.Cookie{}
+	for _, c := range rec.Result().Cookies() {
+		cookies[c.Name] = c
+	}
+
+	access := cookies[auth.AccessCookie]
+	require.NotNil(t, access)
+	assert.NotEmpty(t, access.Value)
+	assert.Equal(t, "/", access.Path)
+
+	refresh := cookies[auth.RefreshCookie]
+	require.NotNil(t, refresh)
+	assert.NotEmpty(t, refresh.Value)
+	assert.Equal(t, refreshPath, refresh.Path)
+
+	for _, c := range []*http.Cookie{access, refresh} {
+		assert.True(t, c.HttpOnly, c.Name)
+		assert.True(t, c.Secure, c.Name)
+		assert.Equal(t, http.SameSiteLaxMode, c.SameSite, c.Name)
+		assert.False(t, c.Expires.IsZero(), c.Name)
+	}
 }

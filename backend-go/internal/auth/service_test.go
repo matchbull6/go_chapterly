@@ -2,11 +2,15 @@ package auth_test
 
 import (
 	"context"
+	"crypto/sha256"
 	"errors"
+	"net/netip"
 	"regexp"
 	"strings"
 	"testing"
+	"time"
 
+	"github.com/jackc/pgx/v5"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"golang.org/x/crypto/bcrypt"
@@ -17,37 +21,64 @@ import (
 	"github.com/matchbull6/go_chapterly/backend-go/internal/testdb"
 )
 
-func newService(t *testing.T) *auth.Service {
-	return auth.NewService(db.New(testdb.Tx(t)), bcrypt.MinCost)
+var testConfig = auth.Config{
+	JWTSecret:    []byte("test-secret-test-secret-test-secret"),
+	AccessTTL:    15 * time.Minute,
+	RefreshTTL:   720 * time.Hour,
+	PasswordCost: bcrypt.MinCost,
+}
+
+var testClient = func() auth.Client {
+	ip := netip.MustParseAddr("192.0.2.1")
+	return auth.Client{UserAgent: "test-agent", IP: &ip}
+}()
+
+func newService(t *testing.T) (*auth.Service, pgx.Tx) {
+	tx := testdb.Tx(t)
+	svc, err := auth.NewService(db.New(tx), testConfig)
+	require.NoError(t, err)
+	return svc, tx
+}
+
+func register(t *testing.T, svc *auth.Service, email string) auth.Session {
+	t.Helper()
+	sess, err := svc.Register(context.Background(), auth.RegisterParams{
+		DisplayName: "Jane Doe",
+		Email:       email,
+		Password:    "secret123",
+	}, testClient)
+	require.NoError(t, err)
+	return sess
 }
 
 func TestRegister(t *testing.T) {
 	ctx := context.Background()
-	svc := newService(t)
+	svc, tx := newService(t)
 
-	user, err := svc.Register(ctx, auth.RegisterParams{
+	sess, err := svc.Register(ctx, auth.RegisterParams{
 		DisplayName: "  Jane Doe  ",
 		Email:       "jane@example.com",
 		Password:    "secret123",
-	})
+	}, testClient)
 	require.NoError(t, err)
 
+	user := sess.User
 	assert.Regexp(t, regexp.MustCompile(`^id\d{9}$`), user.Username)
 	assert.Equal(t, "Jane Doe", user.DisplayName)
 	assert.Equal(t, "jane@example.com", user.Email)
 	assert.Equal(t, "user", user.Role)
 	require.NotNil(t, user.PasswordHash)
 	assert.NoError(t, bcrypt.CompareHashAndPassword([]byte(*user.PasswordHash), []byte("secret123")))
+
+	assertSession(t, svc, tx, sess)
 }
 
 func TestRegisterEmailTaken(t *testing.T) {
 	ctx := context.Background()
-	svc := newService(t)
+	svc, _ := newService(t)
+	register(t, svc, "taken@example.com")
 
-	_, err := svc.Register(ctx, auth.RegisterParams{DisplayName: "A", Email: "taken@example.com", Password: "secret123"})
-	require.NoError(t, err)
-
-	_, err = svc.Register(ctx, auth.RegisterParams{DisplayName: "B", Email: "TAKEN@example.com", Password: "secret123"})
+	_, err := svc.Register(ctx, auth.RegisterParams{DisplayName: "B", Email: "TAKEN@example.com", Password: "secret123"}, testClient)
 	assert.Equal(t, apperr.Conflict, appError(t, err).Code)
 }
 
@@ -71,12 +102,134 @@ func TestRegisterInvalid(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			_, err := newService(t).Register(context.Background(), tt.params)
+			svc, _ := newService(t)
+			_, err := svc.Register(context.Background(), tt.params, testClient)
 			appErr := appError(t, err)
 			assert.Equal(t, apperr.Validation, appErr.Code)
 			assert.Contains(t, appErr.Fields, tt.field)
 		})
 	}
+}
+
+func TestLogin(t *testing.T) {
+	ctx := context.Background()
+	svc, tx := newService(t)
+	registered := register(t, svc, "jane@example.com")
+
+	for _, login := range []string{"JANE@example.com", strings.ToUpper(registered.User.Username)} {
+		sess, err := svc.Login(ctx, auth.LoginParams{Login: login, Password: "secret123"}, testClient)
+		require.NoError(t, err, login)
+		assert.Equal(t, registered.User.ID, sess.User.ID)
+		assertSession(t, svc, tx, sess)
+	}
+
+	user, err := db.New(tx).GetUserByID(ctx, registered.User.ID)
+	require.NoError(t, err)
+	assert.NotNil(t, user.LastLoginAt)
+}
+
+func TestLoginFailures(t *testing.T) {
+	tests := []struct {
+		name     string
+		setup    func(t *testing.T, tx pgx.Tx)
+		login    string
+		password string
+		code     apperr.Code
+	}{
+		{name: "wrong password", login: "jane@example.com", password: "wrong-password", code: apperr.InvalidCredentials},
+		{name: "unknown login", login: "nobody@example.com", password: "secret123", code: apperr.InvalidCredentials},
+		{
+			name:     "banned",
+			setup:    ban("jane@example.com"),
+			login:    "jane@example.com",
+			password: "secret123",
+			code:     apperr.UserBanned,
+		},
+		{
+			name:     "banned with wrong password",
+			setup:    ban("jane@example.com"),
+			login:    "jane@example.com",
+			password: "wrong-password",
+			code:     apperr.InvalidCredentials,
+		},
+		{
+			name: "user without password",
+			setup: func(t *testing.T, tx pgx.Tx) {
+				_, err := db.New(tx).CreateUser(context.Background(), db.CreateUserParams{
+					Username: "oauth_user", DisplayName: "OAuth", Email: "oauth@example.com",
+				})
+				require.NoError(t, err)
+			},
+			login:    "oauth@example.com",
+			password: "secret123",
+			code:     apperr.InvalidCredentials,
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			svc, tx := newService(t)
+			register(t, svc, "jane@example.com")
+			if tt.setup != nil {
+				tt.setup(t, tx)
+			}
+
+			_, err := svc.Login(context.Background(), auth.LoginParams{Login: tt.login, Password: tt.password}, testClient)
+			assert.Equal(t, tt.code, appError(t, err).Code)
+		})
+	}
+}
+
+func TestParseAccessTokenRejects(t *testing.T) {
+	svc, _ := newService(t)
+	sess := register(t, svc, "jane@example.com")
+
+	otherCfg := testConfig
+	otherCfg.JWTSecret = []byte("another-secret-another-secret-123")
+	other, err := auth.NewService(nil, otherCfg)
+	require.NoError(t, err)
+	_, err = other.ParseAccessToken(sess.AccessToken)
+	assert.Error(t, err, "foreign signature")
+
+	expiredCfg := testConfig
+	expiredCfg.AccessTTL = -time.Minute
+	expired, err := auth.NewService(db.New(testdb.Tx(t)), expiredCfg)
+	require.NoError(t, err)
+	expiredSess := register(t, expired, "old@example.com")
+	_, err = svc.ParseAccessToken(expiredSess.AccessToken)
+	assert.Error(t, err, "expired")
+
+	parts := strings.Split(sess.AccessToken, ".")
+	_, err = svc.ParseAccessToken(parts[0] + "." + parts[1] + ".")
+	assert.Error(t, err, "missing signature")
+}
+
+func ban(email string) func(t *testing.T, tx pgx.Tx) {
+	return func(t *testing.T, tx pgx.Tx) {
+		_, err := tx.Exec(context.Background(), "UPDATE users SET is_banned = true WHERE email = $1", email)
+		require.NoError(t, err)
+	}
+}
+
+func assertSession(t *testing.T, svc *auth.Service, tx pgx.Tx, sess auth.Session) {
+	t.Helper()
+
+	claims, err := svc.ParseAccessToken(sess.AccessToken)
+	require.NoError(t, err)
+	assert.Equal(t, sess.User.ID.String(), claims.Subject)
+	assert.Equal(t, sess.User.Role, claims.Role)
+	assert.WithinDuration(t, time.Now().Add(testConfig.AccessTTL), sess.AccessExpiresAt, time.Minute)
+
+	hash := sha256.Sum256([]byte(sess.RefreshToken))
+	var userAgent string
+	var ip netip.Addr
+	err = tx.QueryRow(context.Background(),
+		"SELECT user_agent, ip FROM sessions WHERE user_id = $1 AND refresh_token_hash = $2",
+		sess.User.ID, hash[:],
+	).Scan(&userAgent, &ip)
+	require.NoError(t, err)
+	assert.Equal(t, testClient.UserAgent, userAgent)
+	assert.Equal(t, *testClient.IP, ip)
 }
 
 func appError(t *testing.T, err error) *apperr.Error {

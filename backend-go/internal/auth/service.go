@@ -5,8 +5,11 @@ import (
 	"errors"
 	"fmt"
 	"math/rand/v2"
+	"net/netip"
 	"strings"
+	"time"
 
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
 	"golang.org/x/crypto/bcrypt"
 
@@ -23,13 +26,40 @@ const (
 	usernameConstraint = "users_username_key"
 )
 
-type Service struct {
-	q            *db.Queries
-	passwordCost int
+var errInvalidCredentials = apperr.New(apperr.InvalidCredentials, "Invalid login or password")
+
+type Config struct {
+	JWTSecret    []byte
+	AccessTTL    time.Duration
+	RefreshTTL   time.Duration
+	PasswordCost int
 }
 
-func NewService(q *db.Queries, passwordCost int) *Service {
-	return &Service{q: q, passwordCost: passwordCost}
+type Service struct {
+	q         *db.Queries
+	cfg       Config
+	dummyHash []byte
+}
+
+func NewService(q *db.Queries, cfg Config) (*Service, error) {
+	dummyHash, err := bcrypt.GenerateFromPassword([]byte("dummy password"), cfg.PasswordCost)
+	if err != nil {
+		return nil, fmt.Errorf("dummy hash: %w", err)
+	}
+	return &Service{q: q, cfg: cfg, dummyHash: dummyHash}, nil
+}
+
+type Client struct {
+	UserAgent string
+	IP        *netip.Addr
+}
+
+type Session struct {
+	User             db.User
+	AccessToken      string
+	AccessExpiresAt  time.Time
+	RefreshToken     string
+	RefreshExpiresAt time.Time
 }
 
 type RegisterParams struct {
@@ -38,7 +68,48 @@ type RegisterParams struct {
 	Password    string
 }
 
-func (s *Service) Register(ctx context.Context, p RegisterParams) (db.User, error) {
+type LoginParams struct {
+	Login    string
+	Password string
+}
+
+func (s *Service) Register(ctx context.Context, p RegisterParams, c Client) (Session, error) {
+	user, err := s.createUser(ctx, p)
+	if err != nil {
+		return Session{}, err
+	}
+	return s.startSession(ctx, user, c)
+}
+
+func (s *Service) Login(ctx context.Context, p LoginParams, c Client) (Session, error) {
+	user, err := s.q.GetUserByLogin(ctx, p.Login)
+	if errors.Is(err, pgx.ErrNoRows) {
+		_ = bcrypt.CompareHashAndPassword(s.dummyHash, []byte(p.Password))
+		return Session{}, errInvalidCredentials
+	}
+	if err != nil {
+		return Session{}, fmt.Errorf("get user: %w", err)
+	}
+
+	hash := s.dummyHash
+	if user.PasswordHash != nil {
+		hash = []byte(*user.PasswordHash)
+	}
+	if err := bcrypt.CompareHashAndPassword(hash, []byte(p.Password)); err != nil || user.PasswordHash == nil {
+		return Session{}, errInvalidCredentials
+	}
+
+	if user.IsBanned {
+		return Session{}, apperr.New(apperr.UserBanned, "User is banned")
+	}
+
+	if err := s.q.UpdateLastLogin(ctx, user.ID); err != nil {
+		return Session{}, fmt.Errorf("update last login: %w", err)
+	}
+	return s.startSession(ctx, user, c)
+}
+
+func (s *Service) createUser(ctx context.Context, p RegisterParams) (db.User, error) {
 	displayName := strings.TrimSpace(p.DisplayName)
 	if displayName == "" {
 		return db.User{}, apperr.Invalid("display_name", "is required")
@@ -47,7 +118,7 @@ func (s *Service) Register(ctx context.Context, p RegisterParams) (db.User, erro
 		return db.User{}, apperr.Invalid("password", fmt.Sprintf("must be at most %d bytes", maxPasswordBytes))
 	}
 
-	hash, err := bcrypt.GenerateFromPassword([]byte(p.Password), s.passwordCost)
+	hash, err := bcrypt.GenerateFromPassword([]byte(p.Password), s.cfg.PasswordCost)
 	if err != nil {
 		return db.User{}, fmt.Errorf("hash password: %w", err)
 	}
@@ -72,6 +143,35 @@ func (s *Service) Register(ctx context.Context, p RegisterParams) (db.User, erro
 		return db.User{}, fmt.Errorf("create user: %w", err)
 	}
 	return db.User{}, fmt.Errorf("create user: no free username after %d attempts", usernameAttempts)
+}
+
+func (s *Service) startSession(ctx context.Context, user db.User, c Client) (Session, error) {
+	now := time.Now()
+	accessToken, accessExpiresAt, err := s.newAccessToken(user, now)
+	if err != nil {
+		return Session{}, err
+	}
+
+	refreshToken := newRefreshToken()
+	refreshExpiresAt := now.Add(s.cfg.RefreshTTL)
+	err = s.q.CreateSession(ctx, db.CreateSessionParams{
+		UserID:           user.ID,
+		RefreshTokenHash: hashToken(refreshToken),
+		UserAgent:        c.UserAgent,
+		IP:               c.IP,
+		ExpiresAt:        refreshExpiresAt,
+	})
+	if err != nil {
+		return Session{}, fmt.Errorf("create session: %w", err)
+	}
+
+	return Session{
+		User:             user,
+		AccessToken:      accessToken,
+		AccessExpiresAt:  accessExpiresAt,
+		RefreshToken:     refreshToken,
+		RefreshExpiresAt: refreshExpiresAt,
+	}, nil
 }
 
 func newUsername() string {

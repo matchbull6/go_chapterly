@@ -65,8 +65,21 @@ func run() error {
 	mux := http.NewServeMux()
 	mux.Handle("GET /health", health.Handler(pool))
 
+	authSvc, err := auth.NewService(db.New(pool), auth.Config{
+		JWTSecret:    []byte(cfg.JWTSecret),
+		AccessTTL:    cfg.AccessTokenTTL,
+		RefreshTTL:   cfg.RefreshTokenTTL,
+		PasswordCost: auth.PasswordCost,
+	})
+	if err != nil {
+		return err
+	}
+
 	api := http.NewServeMux()
-	auth.NewHandler(auth.NewService(db.New(pool), auth.PasswordCost)).Routes(api)
+	auth.NewHandler(authSvc, auth.CookieConfig{
+		Secure:      cfg.CookieSecure,
+		RefreshPath: apiPrefix + "/auth",
+	}).Routes(api)
 	mux.Handle(apiPrefix+"/", http.StripPrefix(apiPrefix, api))
 
 	srv := &http.Server{
