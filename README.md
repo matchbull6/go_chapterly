@@ -1,21 +1,26 @@
-# Library Site
+# Chapterly
 
-Учебный проект: платформа для публикации и чтения книг онлайн. Функциональность вдохновлена Author.Today, проект с ним не связан и не использует его код, дизайн или контент.
+A learning project: a platform for publishing and reading books online, chapter by chapter. Inspired by Author.Today; not affiliated with it and uses none of its code, design or content.
 
-**Статус:** проектирование завершено, начинается разработка этапа 1  
-**Стек:** Go (API) + Next.js (frontend) + PostgreSQL
+**Stack:** Go API, PostgreSQL, Next.js (planned).
 
----
+## Run the backend
 
-## Структура репозитория
-
+```bash
+cd backend-go
+cp .env.example .env
+go run ./cmd/migrate up
+go run ./cmd/api
+curl http://localhost:8080/health
 ```
-├── backend-go/     # Go API
-└── frontend/       # Next.js (будет создан)
+
+Requires Go 1.27+ and a local PostgreSQL with a `library` database.
+
+## Tests
+
+```bash
+cd backend-go
+go test ./...
 ```
 
----
-
-## Запуск
-
-Появится вместе с кодом этапа 1.
+Database tests run when `TEST_DATABASE_URL` is set.
