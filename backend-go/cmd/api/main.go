@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"log/slog"
+	"net"
 	"net/http"
 	"os"
 	"os/signal"
@@ -14,6 +15,11 @@ import (
 
 	"github.com/matchbull6/go_chapterly/backend-go/internal/config"
 	"github.com/matchbull6/go_chapterly/backend-go/internal/health"
+)
+
+const (
+	writeTimeout    = 15 * time.Second
+	shutdownTimeout = 20 * time.Second
 )
 
 func main() {
@@ -39,21 +45,25 @@ func run() error {
 	mux.HandleFunc("GET /health", health.Handler)
 
 	srv := &http.Server{
-		Addr:              cfg.HTTPAddr,
 		Handler:           mux,
 		ReadHeaderTimeout: 5 * time.Second,
 		ReadTimeout:       15 * time.Second,
-		WriteTimeout:      30 * time.Second,
+		WriteTimeout:      writeTimeout,
 		IdleTimeout:       60 * time.Second,
 	}
 
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 
+	ln, err := net.Listen("tcp", cfg.HTTPAddr)
+	if err != nil {
+		return err
+	}
+	slog.Info("server started", "addr", ln.Addr().String(), "env", cfg.Env)
+
 	errCh := make(chan error, 1)
 	go func() {
-		slog.Info("server started", "addr", cfg.HTTPAddr, "env", cfg.Env)
-		errCh <- srv.ListenAndServe()
+		errCh <- srv.Serve(ln)
 	}()
 
 	select {
@@ -62,8 +72,10 @@ func run() error {
 	case <-ctx.Done():
 	}
 
+	stop()
+
 	slog.Info("shutting down")
-	shutdownCtx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	shutdownCtx, cancel := context.WithTimeout(context.Background(), shutdownTimeout)
 	defer cancel()
 	return srv.Shutdown(shutdownCtx)
 }
