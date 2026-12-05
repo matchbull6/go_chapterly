@@ -23,6 +23,7 @@ import (
 )
 
 const (
+	apiPrefix       = "/api/v1"
 	writeTimeout    = 15 * time.Second
 	shutdownTimeout = 20 * time.Second
 )
@@ -63,7 +64,10 @@ func run() error {
 
 	mux := http.NewServeMux()
 	mux.Handle("GET /health", health.Handler(pool))
-	auth.NewHandler(auth.NewService(db.New(pool), auth.PasswordCost)).Routes(mux)
+
+	api := http.NewServeMux()
+	auth.NewHandler(auth.NewService(db.New(pool), auth.PasswordCost)).Routes(api)
+	mux.Handle(apiPrefix+"/", http.StripPrefix(apiPrefix, api))
 
 	srv := &http.Server{
 		Handler:           httpx.Chain(mux, httpx.RequestID, httpx.Logger, httpx.Recover),
