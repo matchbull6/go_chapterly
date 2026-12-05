@@ -14,6 +14,7 @@ func TestLoadDefaults(t *testing.T) {
 	t.Setenv("HTTP_ADDR", "")
 	t.Setenv("LOG_LEVEL", "")
 	t.Setenv("DATABASE_URL", testDatabaseURL)
+	t.Setenv("MIGRATE_ON_START", "")
 
 	cfg, err := Load()
 	require.NoError(t, err)
@@ -30,14 +31,16 @@ func TestLoadFromEnv(t *testing.T) {
 	t.Setenv("HTTP_ADDR", "127.0.0.1:9000")
 	t.Setenv("LOG_LEVEL", "debug")
 	t.Setenv("DATABASE_URL", testDatabaseURL)
+	t.Setenv("MIGRATE_ON_START", "true")
 
 	cfg, err := Load()
 	require.NoError(t, err)
 	require.Equal(t, Config{
-		Env:         EnvProd,
-		HTTPAddr:    "127.0.0.1:9000",
-		LogLevel:    slog.LevelDebug,
-		DatabaseURL: testDatabaseURL,
+		Env:            EnvProd,
+		HTTPAddr:       "127.0.0.1:9000",
+		LogLevel:       slog.LevelDebug,
+		DatabaseURL:    testDatabaseURL,
+		MigrateOnStart: true,
 	}, cfg)
 }
 
@@ -48,6 +51,7 @@ func TestLoadInvalid(t *testing.T) {
 		{"unknown env", "APP_ENV", "staging"},
 		{"unknown log level", "LOG_LEVEL", "verbose"},
 		{"missing database url", "DATABASE_URL", ""},
+		{"bad migrate flag", "MIGRATE_ON_START", "maybe"},
 	}
 
 	for _, tt := range tests {
@@ -55,6 +59,7 @@ func TestLoadInvalid(t *testing.T) {
 			t.Setenv("APP_ENV", "")
 			t.Setenv("LOG_LEVEL", "")
 			t.Setenv("DATABASE_URL", testDatabaseURL)
+			t.Setenv("MIGRATE_ON_START", "")
 			t.Setenv(tt.key, tt.value)
 
 			_, err := Load()

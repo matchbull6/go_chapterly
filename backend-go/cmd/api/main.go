@@ -12,11 +12,11 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/joho/godotenv"
 
 	"github.com/matchbull6/go_chapterly/backend-go/internal/config"
 	"github.com/matchbull6/go_chapterly/backend-go/internal/health"
+	"github.com/matchbull6/go_chapterly/backend-go/internal/postgres"
 )
 
 const (
@@ -46,11 +46,17 @@ func run() error {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 
-	pool, err := openDB(ctx, cfg.DatabaseURL)
+	pool, err := postgres.Open(ctx, cfg.DatabaseURL)
 	if err != nil {
 		return err
 	}
 	defer pool.Close()
+
+	if cfg.MigrateOnStart {
+		if err := postgres.Migrate(ctx, pool); err != nil {
+			return fmt.Errorf("migrate: %w", err)
+		}
+	}
 
 	mux := http.NewServeMux()
 	mux.Handle("GET /health", health.Handler(pool))
@@ -86,21 +92,6 @@ func run() error {
 	shutdownCtx, cancel := context.WithTimeout(context.Background(), shutdownTimeout)
 	defer cancel()
 	return srv.Shutdown(shutdownCtx)
-}
-
-func openDB(ctx context.Context, url string) (*pgxpool.Pool, error) {
-	pool, err := pgxpool.New(ctx, url)
-	if err != nil {
-		return nil, fmt.Errorf("db: %w", err)
-	}
-
-	pingCtx, cancel := context.WithTimeout(ctx, 5*time.Second)
-	defer cancel()
-	if err := pool.Ping(pingCtx); err != nil {
-		pool.Close()
-		return nil, fmt.Errorf("db ping: %w", err)
-	}
-	return pool, nil
 }
 
 func newLogger(cfg config.Config) *slog.Logger {

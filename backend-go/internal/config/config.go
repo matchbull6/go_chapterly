@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"log/slog"
 	"os"
+	"strconv"
 )
 
 type Env string
@@ -15,10 +16,11 @@ const (
 )
 
 type Config struct {
-	Env         Env
-	HTTPAddr    string
-	LogLevel    slog.Level
-	DatabaseURL string
+	Env            Env
+	HTTPAddr       string
+	LogLevel       slog.Level
+	DatabaseURL    string
+	MigrateOnStart bool
 }
 
 func Load() (Config, error) {
@@ -39,6 +41,12 @@ func Load() (Config, error) {
 	if err := cfg.LogLevel.UnmarshalText([]byte(getenv("LOG_LEVEL", "info"))); err != nil {
 		return Config{}, fmt.Errorf("LOG_LEVEL: %w", err)
 	}
+
+	migrate, err := strconv.ParseBool(getenv("MIGRATE_ON_START", "false"))
+	if err != nil {
+		return Config{}, fmt.Errorf("MIGRATE_ON_START: %w", err)
+	}
+	cfg.MigrateOnStart = migrate
 
 	return cfg, nil
 }
