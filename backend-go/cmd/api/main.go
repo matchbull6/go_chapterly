@@ -16,6 +16,7 @@ import (
 
 	"github.com/matchbull6/go_chapterly/backend-go/internal/config"
 	"github.com/matchbull6/go_chapterly/backend-go/internal/health"
+	"github.com/matchbull6/go_chapterly/backend-go/internal/httpx"
 	"github.com/matchbull6/go_chapterly/backend-go/internal/postgres"
 )
 
@@ -62,7 +63,7 @@ func run() error {
 	mux.Handle("GET /health", health.Handler(pool))
 
 	srv := &http.Server{
-		Handler:           mux,
+		Handler:           httpx.Chain(mux, httpx.RequestID, httpx.Logger, httpx.Recover),
 		ReadHeaderTimeout: 5 * time.Second,
 		ReadTimeout:       15 * time.Second,
 		WriteTimeout:      writeTimeout,
@@ -96,8 +97,9 @@ func run() error {
 
 func newLogger(cfg config.Config) *slog.Logger {
 	opts := &slog.HandlerOptions{Level: cfg.LogLevel}
+	var h slog.Handler = slog.NewTextHandler(os.Stdout, opts)
 	if cfg.Env == config.EnvProd {
-		return slog.New(slog.NewJSONHandler(os.Stdout, opts))
+		h = slog.NewJSONHandler(os.Stdout, opts)
 	}
-	return slog.New(slog.NewTextHandler(os.Stdout, opts))
+	return slog.New(httpx.LogHandler{Handler: h})
 }
