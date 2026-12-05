@@ -1,6 +1,7 @@
 package config
 
 import (
+	"errors"
 	"fmt"
 	"log/slog"
 	"os"
@@ -14,15 +15,21 @@ const (
 )
 
 type Config struct {
-	Env      Env
-	HTTPAddr string
-	LogLevel slog.Level
+	Env         Env
+	HTTPAddr    string
+	LogLevel    slog.Level
+	DatabaseURL string
 }
 
 func Load() (Config, error) {
 	cfg := Config{
-		Env:      Env(getenv("APP_ENV", string(EnvDev))),
-		HTTPAddr: getenv("HTTP_ADDR", ":8080"),
+		Env:         Env(getenv("APP_ENV", string(EnvDev))),
+		HTTPAddr:    getenv("HTTP_ADDR", ":8080"),
+		DatabaseURL: os.Getenv("DATABASE_URL"),
+	}
+
+	if cfg.DatabaseURL == "" {
+		return Config{}, errors.New("DATABASE_URL is required")
 	}
 
 	if cfg.Env != EnvDev && cfg.Env != EnvProd {

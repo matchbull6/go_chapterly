@@ -1,6 +1,8 @@
 package health
 
 import (
+	"context"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"testing"
@@ -9,11 +11,29 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-func TestHandler(t *testing.T) {
-	rec := httptest.NewRecorder()
-	Handler(rec, httptest.NewRequest(http.MethodGet, "/health", nil))
+type fakeDB struct{ err error }
 
-	require.Equal(t, http.StatusOK, rec.Code)
-	assert.Equal(t, "application/json", rec.Header().Get("Content-Type"))
-	assert.JSONEq(t, `{"status":"ok"}`, rec.Body.String())
+func (f fakeDB) Ping(context.Context) error { return f.err }
+
+func TestHandler(t *testing.T) {
+	tests := []struct {
+		name     string
+		pingErr  error
+		wantCode int
+		wantBody string
+	}{
+		{"database ok", nil, http.StatusOK, `{"status":"ok"}`},
+		{"database down", errors.New("connection refused"), http.StatusServiceUnavailable, `{"status":"unavailable"}`},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			rec := httptest.NewRecorder()
+			Handler(fakeDB{err: tt.pingErr})(rec, httptest.NewRequest(http.MethodGet, "/health", nil))
+
+			require.Equal(t, tt.wantCode, rec.Code)
+			assert.Equal(t, "application/json", rec.Header().Get("Content-Type"))
+			assert.JSONEq(t, tt.wantBody, rec.Body.String())
+		})
+	}
 }
