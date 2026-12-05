@@ -27,6 +27,10 @@ func New(code Code, message string) *Error {
 	return &Error{Code: code, Message: message}
 }
 
+func Invalid(field, message string) *Error {
+	return &Error{Code: Validation, Message: "Validation failed", Fields: map[string]string{field: message}}
+}
+
 func (e *Error) Error() string {
 	return string(e.Code) + ": " + e.Message
 }

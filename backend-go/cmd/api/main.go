@@ -14,7 +14,9 @@ import (
 
 	"github.com/joho/godotenv"
 
+	"github.com/matchbull6/go_chapterly/backend-go/internal/auth"
 	"github.com/matchbull6/go_chapterly/backend-go/internal/config"
+	"github.com/matchbull6/go_chapterly/backend-go/internal/db"
 	"github.com/matchbull6/go_chapterly/backend-go/internal/health"
 	"github.com/matchbull6/go_chapterly/backend-go/internal/httpx"
 	"github.com/matchbull6/go_chapterly/backend-go/internal/postgres"
@@ -61,6 +63,7 @@ func run() error {
 
 	mux := http.NewServeMux()
 	mux.Handle("GET /health", health.Handler(pool))
+	auth.NewHandler(auth.NewService(db.New(pool), auth.PasswordCost)).Routes(mux)
 
 	srv := &http.Server{
 		Handler:           httpx.Chain(mux, httpx.RequestID, httpx.Logger, httpx.Recover),

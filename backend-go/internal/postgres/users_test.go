@@ -1,9 +1,8 @@
-package postgres
+package postgres_test
 
 import (
 	"context"
 	"errors"
-	"os"
 	"testing"
 
 	"github.com/jackc/pgx/v5"
@@ -11,24 +10,12 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/matchbull6/go_chapterly/backend-go/internal/db"
+	"github.com/matchbull6/go_chapterly/backend-go/internal/testdb"
 )
 
 func TestUserQueries(t *testing.T) {
-	url := os.Getenv("TEST_DATABASE_URL")
-	if url == "" {
-		t.Skip("TEST_DATABASE_URL is not set")
-	}
 	ctx := context.Background()
-
-	pool, err := Open(ctx, url)
-	require.NoError(t, err)
-	t.Cleanup(pool.Close)
-	require.NoError(t, Migrate(ctx, pool))
-
-	tx, err := pool.Begin(ctx)
-	require.NoError(t, err)
-	t.Cleanup(func() { _ = tx.Rollback(ctx) })
-	q := db.New(tx)
+	q := db.New(testdb.Tx(t))
 
 	hash := "hash"
 	created, err := q.CreateUser(ctx, db.CreateUserParams{

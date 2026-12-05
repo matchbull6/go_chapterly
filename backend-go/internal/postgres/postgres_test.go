@@ -1,26 +1,25 @@
-package postgres
+package postgres_test
 
 import (
 	"context"
-	"os"
 	"testing"
 
 	"github.com/stretchr/testify/require"
+
+	"github.com/matchbull6/go_chapterly/backend-go/internal/postgres"
+	"github.com/matchbull6/go_chapterly/backend-go/internal/testdb"
 )
 
 func TestOpenAndMigrate(t *testing.T) {
-	url := os.Getenv("TEST_DATABASE_URL")
-	if url == "" {
-		t.Skip("TEST_DATABASE_URL is not set")
-	}
+	url := testdb.URL(t)
 	ctx := context.Background()
 
-	pool, err := Open(ctx, url)
+	pool, err := postgres.Open(ctx, url)
 	require.NoError(t, err)
 	t.Cleanup(pool.Close)
 
-	require.NoError(t, Migrate(ctx, pool))
-	require.NoError(t, Migrate(ctx, pool))
+	require.NoError(t, postgres.Migrate(ctx, pool))
+	require.NoError(t, postgres.Migrate(ctx, pool))
 
 	var exists bool
 	err = pool.QueryRow(ctx, "SELECT to_regclass('public.users') IS NOT NULL").Scan(&exists)
