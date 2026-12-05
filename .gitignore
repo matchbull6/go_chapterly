@@ -1,0 +1,8 @@
+*.exe
+/backend-go/bin/
+.idea/
+.vscode/
+
+/local
+.env
+
