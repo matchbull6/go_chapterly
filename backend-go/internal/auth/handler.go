@@ -70,12 +70,7 @@ func (h *Handler) Login(w http.ResponseWriter, r *http.Request, req LoginRequest
 }
 
 func (h *Handler) Refresh(w http.ResponseWriter, r *http.Request, _ httpx.Empty) (RefreshResponse, error) {
-	var token string
-	if c, err := r.Cookie(RefreshCookie); err == nil {
-		token = c.Value
-	}
-
-	sess, err := h.svc.Refresh(r.Context(), token, clientFrom(r))
+	sess, err := h.svc.Refresh(r.Context(), refreshToken(r), clientFrom(r))
 	if err != nil {
 		if errors.As(err, new(*apperr.Error)) {
 			h.clearCookies(w)
@@ -84,6 +79,11 @@ func (h *Handler) Refresh(w http.ResponseWriter, r *http.Request, _ httpx.Empty)
 	}
 	h.setCookies(w, sess)
 	return RefreshResponse{AccessExpiresAt: sess.AccessExpiresAt.UTC()}, nil
+}
+
+func (h *Handler) Logout(w http.ResponseWriter, r *http.Request, _ httpx.Empty) (httpx.Empty, error) {
+	h.clearCookies(w)
+	return httpx.Empty{}, h.svc.Logout(r.Context(), refreshToken(r))
 }
 
 func (h *Handler) setCookies(w http.ResponseWriter, s Session) {
@@ -111,6 +111,13 @@ func (h *Handler) cookie(name, path, value string, expires time.Time) *http.Cook
 		Secure:   h.cookies.Secure,
 		SameSite: http.SameSiteLaxMode,
 	}
+}
+
+func refreshToken(r *http.Request) string {
+	if c, err := r.Cookie(RefreshCookie); err == nil {
+		return c.Value
+	}
+	return ""
 }
 
 func clientFrom(r *http.Request) Client {

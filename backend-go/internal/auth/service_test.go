@@ -255,6 +255,25 @@ func TestRefreshFailures(t *testing.T) {
 	}
 }
 
+func TestLogout(t *testing.T) {
+	ctx := context.Background()
+	svc, tx := newService(t)
+	sess := register(t, svc, "jane@example.com")
+	other, err := svc.Login(ctx, auth.LoginParams{Login: "jane@example.com", Password: "secret123"}, testClient)
+	require.NoError(t, err)
+
+	require.NoError(t, svc.Logout(ctx, sess.RefreshToken))
+	assert.Equal(t, 1, countSessions(t, tx, sess.User.ID), "other device stays logged in")
+
+	_, err = svc.Refresh(ctx, sess.RefreshToken, testClient)
+	assert.Equal(t, apperr.Unauthorized, appError(t, err).Code)
+	_, err = svc.Refresh(ctx, other.RefreshToken, testClient)
+	assert.NoError(t, err)
+
+	assert.NoError(t, svc.Logout(ctx, sess.RefreshToken), "repeated logout")
+	assert.NoError(t, svc.Logout(ctx, ""), "no token")
+}
+
 func TestParseAccessTokenRejects(t *testing.T) {
 	svc, _ := newService(t)
 	sess := register(t, svc, "jane@example.com")

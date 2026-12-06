@@ -19,6 +19,7 @@ func routes(pool *pgxpool.Pool, authSvc *auth.Service, authH *auth.Handler, user
 	api.Handle("POST /auth/register", httpx.HandleW(http.StatusCreated, authH.Register))
 	api.Handle("POST /auth/login", httpx.HandleW(http.StatusOK, authH.Login))
 	api.Handle("POST /auth/refresh", httpx.HandleW(http.StatusOK, authH.Refresh))
+	api.Handle("POST /auth/logout", httpx.HandleW(http.StatusNoContent, authH.Logout))
 	api.Handle("GET /users/me", identity.Require(httpx.Handle(http.StatusOK, usersH.Me)))
 
 	mux := http.NewServeMux()

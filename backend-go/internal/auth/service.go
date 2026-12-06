@@ -161,6 +161,17 @@ func (s *Service) Refresh(ctx context.Context, refreshToken string, c Client) (S
 	return sess, nil
 }
 
+func (s *Service) Logout(ctx context.Context, refreshToken string) error {
+	if refreshToken == "" {
+		return nil
+	}
+	_, err := s.q.DeleteSessionByHash(ctx, hashToken(refreshToken))
+	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
+		return fmt.Errorf("delete session: %w", err)
+	}
+	return nil
+}
+
 func (s *Service) createUser(ctx context.Context, p RegisterParams) (db.User, error) {
 	displayName := strings.TrimSpace(p.DisplayName)
 	if displayName == "" {
