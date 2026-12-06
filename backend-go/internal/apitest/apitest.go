@@ -3,6 +3,7 @@ package apitest
 import (
 	"bytes"
 	"context"
+	"fmt"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -40,10 +41,15 @@ var loadRouter = sync.OnceValues(func() (routers.Router, error) {
 
 func Check(t *testing.T, req *http.Request, rec *httptest.ResponseRecorder) {
 	t.Helper()
+	if err := validate(req, rec); err != nil {
+		t.Errorf("%s %s -> %d: %v\nbody: %s", req.Method, req.URL.Path, rec.Code, err, rec.Body.String())
+	}
+}
 
+func validate(req *http.Request, rec *httptest.ResponseRecorder) error {
 	router, err := loadRouter()
 	if err != nil {
-		t.Fatalf("load openapi.yaml: %v", err)
+		return fmt.Errorf("load openapi.yaml: %w", err)
 	}
 
 	specReq := req.Clone(context.Background())
@@ -51,7 +57,7 @@ func Check(t *testing.T, req *http.Request, rec *httptest.ResponseRecorder) {
 	specReq.URL.Host = "localhost"
 	route, params, err := router.FindRoute(specReq)
 	if err != nil {
-		t.Fatalf("%s %s is not described in openapi.yaml: %v", req.Method, req.URL.Path, err)
+		return fmt.Errorf("not described in openapi.yaml: %w", err)
 	}
 
 	in := &openapi3filter.ResponseValidationInput{
@@ -70,6 +76,7 @@ func Check(t *testing.T, req *http.Request, rec *httptest.ResponseRecorder) {
 		},
 	}
 	if err := openapi3filter.ValidateResponse(context.Background(), in); err != nil {
-		t.Errorf("%s %s -> %d does not match openapi.yaml:\n%v\nbody: %s", req.Method, req.URL.Path, rec.Code, err, rec.Body.String())
+		return fmt.Errorf("does not match openapi.yaml: %w", err)
 	}
+	return nil
 }

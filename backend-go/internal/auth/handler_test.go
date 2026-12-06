@@ -80,7 +80,6 @@ func TestRegisterHandlerValidation(t *testing.T) {
 }
 
 func TestAuthRequestErrorContract(t *testing.T) {
-	// These requests fail during decoding or validation, before a service is needed.
 	h := auth.NewHandler(nil, auth.CookieConfig{})
 	mux := http.NewServeMux()
 	mux.Handle("POST /auth/register", httpx.HandleW(http.StatusCreated, h.Register))
