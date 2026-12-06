@@ -3,7 +3,6 @@ package auth
 import (
 	"errors"
 	"net/http"
-	"net/netip"
 	"strings"
 	"time"
 
@@ -125,8 +124,7 @@ func clientFrom(r *http.Request) Client {
 	if len(c.UserAgent) > maxUserAgent {
 		c.UserAgent = strings.ToValidUTF8(c.UserAgent[:maxUserAgent], "")
 	}
-	if addr, err := netip.ParseAddrPort(r.RemoteAddr); err == nil {
-		ip := addr.Addr().Unmap()
+	if ip := httpx.ClientIP(r); ip.IsValid() {
 		c.IP = &ip
 	}
 	return c
