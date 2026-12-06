@@ -36,3 +36,31 @@ func (q *Queries) CreateSession(ctx context.Context, arg CreateSessionParams) er
 	)
 	return err
 }
+
+const deleteSessionByHash = `-- name: DeleteSessionByHash :one
+DELETE FROM sessions
+WHERE refresh_token_hash = $1
+RETURNING user_id, expires_at
+`
+
+type DeleteSessionByHashRow struct {
+	UserID    uuid.UUID
+	ExpiresAt time.Time
+}
+
+func (q *Queries) DeleteSessionByHash(ctx context.Context, refreshTokenHash []byte) (DeleteSessionByHashRow, error) {
+	row := q.db.QueryRow(ctx, deleteSessionByHash, refreshTokenHash)
+	var i DeleteSessionByHashRow
+	err := row.Scan(&i.UserID, &i.ExpiresAt)
+	return i, err
+}
+
+const deleteUserSessions = `-- name: DeleteUserSessions :exec
+DELETE FROM sessions
+WHERE user_id = $1
+`
+
+func (q *Queries) DeleteUserSessions(ctx context.Context, userID uuid.UUID) error {
+	_, err := q.db.Exec(ctx, deleteUserSessions, userID)
+	return err
+}

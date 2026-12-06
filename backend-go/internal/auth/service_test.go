@@ -10,6 +10,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -35,7 +36,7 @@ var testClient = func() auth.Client {
 
 func newService(t *testing.T) (*auth.Service, pgx.Tx) {
 	tx := testdb.Tx(t)
-	svc, err := auth.NewService(db.New(tx), testConfig)
+	svc, err := auth.NewService(tx, testConfig)
 	require.NoError(t, err)
 	return svc, tx
 }
@@ -180,6 +181,80 @@ func TestLoginFailures(t *testing.T) {
 	}
 }
 
+func TestRefresh(t *testing.T) {
+	ctx := context.Background()
+	svc, tx := newService(t)
+	registered := register(t, svc, "jane@example.com")
+
+	sess, err := svc.Refresh(ctx, registered.RefreshToken, testClient)
+	require.NoError(t, err)
+	assert.Equal(t, registered.User.ID, sess.User.ID)
+	assert.NotEqual(t, registered.RefreshToken, sess.RefreshToken)
+	assertSession(t, svc, tx, sess)
+	assert.Equal(t, 1, countSessions(t, tx, sess.User.ID))
+
+	_, err = svc.Refresh(ctx, registered.RefreshToken, testClient)
+	assert.Equal(t, apperr.Unauthorized, appError(t, err).Code, "old token is rotated")
+}
+
+func TestRefreshFailures(t *testing.T) {
+	tests := []struct {
+		name     string
+		setup    func(t *testing.T, tx pgx.Tx)
+		token    func(sess auth.Session) string
+		code     apperr.Code
+		sessions int
+	}{
+		{
+			name:     "empty token",
+			token:    func(auth.Session) string { return "" },
+			code:     apperr.Unauthorized,
+			sessions: 2,
+		},
+		{
+			name:     "unknown token",
+			token:    func(auth.Session) string { return "unknown" },
+			code:     apperr.Unauthorized,
+			sessions: 2,
+		},
+		{
+			name: "expired",
+			setup: func(t *testing.T, tx pgx.Tx) {
+				_, err := tx.Exec(context.Background(), "UPDATE sessions SET expires_at = now() - interval '1 minute'")
+				require.NoError(t, err)
+			},
+			code:     apperr.Unauthorized,
+			sessions: 1,
+		},
+		{
+			name:     "banned",
+			setup:    ban("jane@example.com"),
+			code:     apperr.UserBanned,
+			sessions: 0,
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			svc, tx := newService(t)
+			sess := register(t, svc, "jane@example.com")
+			_, err := svc.Login(context.Background(), auth.LoginParams{Login: "jane@example.com", Password: "secret123"}, testClient)
+			require.NoError(t, err)
+			if tt.setup != nil {
+				tt.setup(t, tx)
+			}
+
+			token := sess.RefreshToken
+			if tt.token != nil {
+				token = tt.token(sess)
+			}
+			_, err = svc.Refresh(context.Background(), token, testClient)
+			assert.Equal(t, tt.code, appError(t, err).Code)
+			assert.Equal(t, tt.sessions, countSessions(t, tx, sess.User.ID))
+		})
+	}
+}
+
 func TestParseAccessTokenRejects(t *testing.T) {
 	svc, _ := newService(t)
 	sess := register(t, svc, "jane@example.com")
@@ -193,7 +268,7 @@ func TestParseAccessTokenRejects(t *testing.T) {
 
 	expiredCfg := testConfig
 	expiredCfg.AccessTTL = -time.Minute
-	expired, err := auth.NewService(db.New(testdb.Tx(t)), expiredCfg)
+	expired, err := auth.NewService(testdb.Tx(t), expiredCfg)
 	require.NoError(t, err)
 	expiredSess := register(t, expired, "old@example.com")
 	_, err = svc.ParseAccessToken(expiredSess.AccessToken)
@@ -230,6 +305,14 @@ func assertSession(t *testing.T, svc *auth.Service, tx pgx.Tx, sess auth.Session
 	require.NoError(t, err)
 	assert.Equal(t, testClient.UserAgent, userAgent)
 	assert.Equal(t, *testClient.IP, ip)
+}
+
+func countSessions(t *testing.T, tx pgx.Tx, userID uuid.UUID) int {
+	t.Helper()
+	var n int
+	err := tx.QueryRow(context.Background(), "SELECT count(*) FROM sessions WHERE user_id = $1", userID).Scan(&n)
+	require.NoError(t, err)
+	return n
 }
 
 func appError(t *testing.T, err error) *apperr.Error {

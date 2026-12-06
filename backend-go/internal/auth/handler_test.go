@@ -89,6 +89,59 @@ func TestLoginHandler(t *testing.T) {
 	assert.Empty(t, rec.Result().Cookies())
 }
 
+func TestRefreshHandler(t *testing.T) {
+	srv := newServer(t)
+	rec := postJSON(srv, "/auth/register", `{"display_name":"John Doe","email":"john@example.com","password":"secret123"}`)
+	require.Equal(t, http.StatusCreated, rec.Code, rec.Body.String())
+	oldRefresh := cookieValue(rec, auth.RefreshCookie)
+
+	refresh := func(token string) *httptest.ResponseRecorder {
+		req := httptest.NewRequest(http.MethodPost, "/auth/refresh", nil)
+		if token != "" {
+			req.AddCookie(&http.Cookie{Name: auth.RefreshCookie, Value: token})
+		}
+		rec := httptest.NewRecorder()
+		srv.ServeHTTP(rec, req)
+		return rec
+	}
+
+	rec = refresh(oldRefresh)
+	require.Equal(t, http.StatusOK, rec.Code, rec.Body.String())
+	var body map[string]string
+	require.NoError(t, json.Unmarshal(rec.Body.Bytes(), &body))
+	assert.Regexp(t, `Z$`, body["access_expires_at"])
+	assertAuthCookies(t, rec)
+	assert.NotEqual(t, oldRefresh, cookieValue(rec, auth.RefreshCookie))
+
+	for name, token := range map[string]string{"rotated token": oldRefresh, "no cookie": ""} {
+		rec = refresh(token)
+		assert.Equal(t, http.StatusUnauthorized, rec.Code, name)
+		assert.JSONEq(t, `{"code":"UNAUTHORIZED","message":"Session is invalid or expired"}`, rec.Body.String(), name)
+		assertClearedCookies(t, rec)
+	}
+}
+
+func cookieValue(rec *httptest.ResponseRecorder, name string) string {
+	for _, c := range rec.Result().Cookies() {
+		if c.Name == name {
+			return c.Value
+		}
+	}
+	return ""
+}
+
+func assertClearedCookies(t *testing.T, rec *httptest.ResponseRecorder) {
+	t.Helper()
+	paths := map[string]string{auth.AccessCookie: "/", auth.RefreshCookie: refreshPath}
+	cookies := rec.Result().Cookies()
+	require.Len(t, cookies, len(paths))
+	for _, c := range cookies {
+		assert.Empty(t, c.Value, c.Name)
+		assert.Equal(t, paths[c.Name], c.Path, c.Name)
+		assert.Negative(t, c.MaxAge, c.Name)
+	}
+}
+
 func assertAuthCookies(t *testing.T, rec *httptest.ResponseRecorder) {
 	t.Helper()
 	cookies := map[string]*http.Cookie{}

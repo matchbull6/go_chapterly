@@ -66,7 +66,7 @@ func run() error {
 	mux := http.NewServeMux()
 	mux.Handle("GET /health", health.Handler(pool))
 
-	authSvc, err := auth.NewService(db.New(pool), auth.Config{
+	authSvc, err := auth.NewService(pool, auth.Config{
 		JWTSecret:    []byte(cfg.JWTSecret),
 		AccessTTL:    cfg.AccessTokenTTL,
 		RefreshTTL:   cfg.RefreshTokenTTL,

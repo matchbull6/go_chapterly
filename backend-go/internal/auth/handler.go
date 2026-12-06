@@ -1,10 +1,13 @@
 package auth
 
 import (
+	"errors"
 	"net/http"
 	"net/netip"
 	"strings"
+	"time"
 
+	"github.com/matchbull6/go_chapterly/backend-go/internal/apperr"
 	"github.com/matchbull6/go_chapterly/backend-go/internal/httpx"
 	"github.com/matchbull6/go_chapterly/backend-go/internal/users"
 )
@@ -32,6 +35,7 @@ func NewHandler(svc *Service, cookies CookieConfig) *Handler {
 func (h *Handler) Routes(mux *http.ServeMux) {
 	mux.Handle("POST /auth/register", httpx.HandleW(http.StatusCreated, h.register))
 	mux.Handle("POST /auth/login", httpx.HandleW(http.StatusOK, h.login))
+	mux.Handle("POST /auth/refresh", httpx.HandleW(http.StatusOK, h.refresh))
 }
 
 type RegisterRequest struct {
@@ -47,6 +51,10 @@ type LoginRequest struct {
 
 type AuthResponse struct {
 	User users.Response `json:"user"`
+}
+
+type RefreshResponse struct {
+	AccessExpiresAt time.Time `json:"access_expires_at"`
 }
 
 func (h *Handler) register(w http.ResponseWriter, r *http.Request, req RegisterRequest) (AuthResponse, error) {
@@ -67,25 +75,48 @@ func (h *Handler) login(w http.ResponseWriter, r *http.Request, req LoginRequest
 	return AuthResponse{User: users.NewResponse(sess.User)}, nil
 }
 
+func (h *Handler) refresh(w http.ResponseWriter, r *http.Request, _ httpx.Empty) (RefreshResponse, error) {
+	var token string
+	if c, err := r.Cookie(RefreshCookie); err == nil {
+		token = c.Value
+	}
+
+	sess, err := h.svc.Refresh(r.Context(), token, clientFrom(r))
+	if err != nil {
+		if errors.As(err, new(*apperr.Error)) {
+			h.clearCookies(w)
+		}
+		return RefreshResponse{}, err
+	}
+	h.setCookies(w, sess)
+	return RefreshResponse{AccessExpiresAt: sess.AccessExpiresAt.UTC()}, nil
+}
+
 func (h *Handler) setCookies(w http.ResponseWriter, s Session) {
-	http.SetCookie(w, &http.Cookie{
-		Name:     AccessCookie,
-		Value:    s.AccessToken,
-		Path:     "/",
-		Expires:  s.AccessExpiresAt,
+	http.SetCookie(w, h.cookie(AccessCookie, "/", s.AccessToken, s.AccessExpiresAt))
+	http.SetCookie(w, h.cookie(RefreshCookie, h.cookies.RefreshPath, s.RefreshToken, s.RefreshExpiresAt))
+}
+
+func (h *Handler) clearCookies(w http.ResponseWriter) {
+	for _, c := range []*http.Cookie{
+		h.cookie(AccessCookie, "/", "", time.Time{}),
+		h.cookie(RefreshCookie, h.cookies.RefreshPath, "", time.Time{}),
+	} {
+		c.MaxAge = -1
+		http.SetCookie(w, c)
+	}
+}
+
+func (h *Handler) cookie(name, path, value string, expires time.Time) *http.Cookie {
+	return &http.Cookie{
+		Name:     name,
+		Value:    value,
+		Path:     path,
+		Expires:  expires,
 		HttpOnly: true,
 		Secure:   h.cookies.Secure,
 		SameSite: http.SameSiteLaxMode,
-	})
-	http.SetCookie(w, &http.Cookie{
-		Name:     RefreshCookie,
-		Value:    s.RefreshToken,
-		Path:     h.cookies.RefreshPath,
-		Expires:  s.RefreshExpiresAt,
-		HttpOnly: true,
-		Secure:   h.cookies.Secure,
-		SameSite: http.SameSiteLaxMode,
-	})
+	}
 }
 
 func clientFrom(r *http.Request) Client {

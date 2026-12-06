@@ -26,7 +26,16 @@ const (
 	usernameConstraint = "users_username_key"
 )
 
-var errInvalidCredentials = apperr.New(apperr.InvalidCredentials, "Invalid login or password")
+var (
+	errInvalidCredentials = apperr.New(apperr.InvalidCredentials, "Invalid login or password")
+	errInvalidSession     = apperr.New(apperr.Unauthorized, "Session is invalid or expired")
+	errUserBanned         = apperr.New(apperr.UserBanned, "User is banned")
+)
+
+type DB interface {
+	db.DBTX
+	Begin(ctx context.Context) (pgx.Tx, error)
+}
 
 type Config struct {
 	JWTSecret    []byte
@@ -36,17 +45,18 @@ type Config struct {
 }
 
 type Service struct {
+	db        DB
 	q         *db.Queries
 	cfg       Config
 	dummyHash []byte
 }
 
-func NewService(q *db.Queries, cfg Config) (*Service, error) {
+func NewService(conn DB, cfg Config) (*Service, error) {
 	dummyHash, err := bcrypt.GenerateFromPassword([]byte("dummy password"), cfg.PasswordCost)
 	if err != nil {
 		return nil, fmt.Errorf("dummy hash: %w", err)
 	}
-	return &Service{q: q, cfg: cfg, dummyHash: dummyHash}, nil
+	return &Service{db: conn, q: db.New(conn), cfg: cfg, dummyHash: dummyHash}, nil
 }
 
 type Client struct {
@@ -78,7 +88,7 @@ func (s *Service) Register(ctx context.Context, p RegisterParams, c Client) (Ses
 	if err != nil {
 		return Session{}, err
 	}
-	return s.startSession(ctx, user, c)
+	return s.startSession(ctx, s.q, user, c)
 }
 
 func (s *Service) Login(ctx context.Context, p LoginParams, c Client) (Session, error) {
@@ -100,13 +110,55 @@ func (s *Service) Login(ctx context.Context, p LoginParams, c Client) (Session, 
 	}
 
 	if user.IsBanned {
-		return Session{}, apperr.New(apperr.UserBanned, "User is banned")
+		return Session{}, errUserBanned
 	}
 
 	if err := s.q.UpdateLastLogin(ctx, user.ID); err != nil {
 		return Session{}, fmt.Errorf("update last login: %w", err)
 	}
-	return s.startSession(ctx, user, c)
+	return s.startSession(ctx, s.q, user, c)
+}
+
+func (s *Service) Refresh(ctx context.Context, refreshToken string, c Client) (Session, error) {
+	if refreshToken == "" {
+		return Session{}, errInvalidSession
+	}
+
+	var sess Session
+	var rejected error
+	err := pgx.BeginFunc(ctx, s.db, func(tx pgx.Tx) error {
+		q := s.q.WithTx(tx)
+		old, err := q.DeleteSessionByHash(ctx, hashToken(refreshToken))
+		if errors.Is(err, pgx.ErrNoRows) {
+			return errInvalidSession
+		}
+		if err != nil {
+			return fmt.Errorf("delete session: %w", err)
+		}
+		if !old.ExpiresAt.After(time.Now()) {
+			rejected = errInvalidSession
+			return nil
+		}
+
+		user, err := q.GetUserByID(ctx, old.UserID)
+		if err != nil {
+			return fmt.Errorf("get user: %w", err)
+		}
+		if user.IsBanned {
+			rejected = errUserBanned
+			return q.DeleteUserSessions(ctx, user.ID)
+		}
+
+		sess, err = s.startSession(ctx, q, user, c)
+		return err
+	})
+	if err != nil {
+		return Session{}, err
+	}
+	if rejected != nil {
+		return Session{}, rejected
+	}
+	return sess, nil
 }
 
 func (s *Service) createUser(ctx context.Context, p RegisterParams) (db.User, error) {
@@ -145,7 +197,7 @@ func (s *Service) createUser(ctx context.Context, p RegisterParams) (db.User, er
 	return db.User{}, fmt.Errorf("create user: no free username after %d attempts", usernameAttempts)
 }
 
-func (s *Service) startSession(ctx context.Context, user db.User, c Client) (Session, error) {
+func (s *Service) startSession(ctx context.Context, q *db.Queries, user db.User, c Client) (Session, error) {
 	now := time.Now()
 	accessToken, accessExpiresAt, err := s.newAccessToken(user, now)
 	if err != nil {
@@ -154,7 +206,7 @@ func (s *Service) startSession(ctx context.Context, user db.User, c Client) (Ses
 
 	refreshToken := newRefreshToken()
 	refreshExpiresAt := now.Add(s.cfg.RefreshTTL)
-	err = s.q.CreateSession(ctx, db.CreateSessionParams{
+	err = q.CreateSession(ctx, db.CreateSessionParams{
 		UserID:           user.ID,
 		RefreshTokenHash: hashToken(refreshToken),
 		UserAgent:        c.UserAgent,
