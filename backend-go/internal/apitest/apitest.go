@@ -19,6 +19,11 @@ import (
 
 const basePath = "/api/v1"
 
+var formats = []openapi3.SchemaValidationOption{
+	openapi3.WithStringFormatValidator("uuid", openapi3.NewRegexpFormatValidator(openapi3.FormatOfStringForUUIDOfRFC9562)),
+	openapi3.WithStringFormatValidator("email", openapi3.NewRegexpFormatValidator(openapi3.FormatOfStringForEmail)),
+}
+
 var loadRouter = sync.OnceValues(func() (routers.Router, error) {
 	_, file, _, _ := runtime.Caller(0)
 	path := filepath.Join(filepath.Dir(file), "..", "..", "..", "api", "openapi.yaml")
@@ -59,8 +64,9 @@ func Check(t *testing.T, req *http.Request, rec *httptest.ResponseRecorder) {
 		Header: rec.Header(),
 		Body:   io.NopCloser(bytes.NewReader(rec.Body.Bytes())),
 		Options: &openapi3filter.Options{
-			IncludeResponseStatus: true,
-			MultiError:            true,
+			IncludeResponseStatus:   true,
+			MultiError:              true,
+			SchemaValidationOptions: formats,
 		},
 	}
 	if err := openapi3filter.ValidateResponse(context.Background(), in); err != nil {
