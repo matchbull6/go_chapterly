@@ -83,6 +83,38 @@ func TestRegisterEmailTaken(t *testing.T) {
 	assert.Equal(t, apperr.Conflict, appError(t, err).Code)
 }
 
+func TestRegisterUsernameTaken(t *testing.T) {
+	ctx := context.Background()
+	svc, tx := newService(t)
+	_, err := db.New(tx).CreateUser(ctx, db.CreateUserParams{Username: "taken", DisplayName: "A", Email: "a@example.com"})
+	require.NoError(t, err)
+
+	names := []string{"taken", "TAKEN", "free"}
+	auth.SetNewUsername(svc, func() string {
+		name := names[0]
+		names = names[1:]
+		return name
+	})
+
+	sess := register(t, svc, "jane@example.com")
+	assert.Equal(t, "free", sess.User.Username)
+	assertSession(t, svc, tx, sess)
+}
+
+func TestRegisterNoFreeUsername(t *testing.T) {
+	ctx := context.Background()
+	svc, tx := newService(t)
+	_, err := db.New(tx).CreateUser(ctx, db.CreateUserParams{Username: "taken", DisplayName: "A", Email: "a@example.com"})
+	require.NoError(t, err)
+	auth.SetNewUsername(svc, func() string { return "taken" })
+
+	_, err = svc.Register(ctx, auth.RegisterParams{DisplayName: "Jane", Email: "jane@example.com", Password: "secret123"}, testClient)
+	require.Error(t, err)
+
+	_, err = db.New(tx).GetUserByLogin(ctx, "jane@example.com")
+	assert.ErrorIs(t, err, pgx.ErrNoRows)
+}
+
 func TestRegisterInvalid(t *testing.T) {
 	tests := []struct {
 		name   string
