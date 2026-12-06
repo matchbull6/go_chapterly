@@ -79,6 +79,49 @@ func TestRegisterHandlerValidation(t *testing.T) {
 	}`, rec.Body.String())
 }
 
+func TestAuthRequestErrorContract(t *testing.T) {
+	// These requests fail during decoding or validation, before a service is needed.
+	h := auth.NewHandler(nil, auth.CookieConfig{})
+	mux := http.NewServeMux()
+	mux.Handle("POST /auth/register", httpx.HandleW(http.StatusCreated, h.Register))
+	mux.Handle("POST /auth/login", httpx.HandleW(http.StatusOK, h.Login))
+
+	for _, tt := range []struct {
+		name, path, contentType, body string
+		wantStatus                    int
+		wantCode                      string
+	}{
+		{"register unknown field", "/auth/register", "application/json",
+			`{"display_name":"Jane Doe","email":"jane@example.com","password":"secret123","extra":true}`,
+			http.StatusBadRequest, "BAD_REQUEST"},
+		{"register unsupported media type", "/auth/register", "text/plain",
+			`{"display_name":"Jane Doe","email":"jane@example.com","password":"secret123"}`,
+			http.StatusUnsupportedMediaType, "UNSUPPORTED_MEDIA_TYPE"},
+		{"login malformed JSON", "/auth/login", "application/json", `{"login":`,
+			http.StatusBadRequest, "BAD_REQUEST"},
+		{"login unsupported media type", "/auth/login", "text/plain",
+			`{"login":"jane@example.com","password":"secret123"}`,
+			http.StatusUnsupportedMediaType, "UNSUPPORTED_MEDIA_TYPE"},
+		{"login missing password", "/auth/login", "application/json", `{"login":"jane@example.com"}`,
+			http.StatusUnprocessableEntity, "VALIDATION_ERROR"},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			req := httptest.NewRequest(http.MethodPost, tt.path, strings.NewReader(tt.body))
+			req.Header.Set("Content-Type", tt.contentType)
+			rec := httptest.NewRecorder()
+			mux.ServeHTTP(rec, req)
+
+			require.Equal(t, tt.wantStatus, rec.Code, rec.Body.String())
+			apitest.Check(t, req, rec)
+			var body struct {
+				Code string `json:"code"`
+			}
+			require.NoError(t, json.Unmarshal(rec.Body.Bytes(), &body))
+			assert.Equal(t, tt.wantCode, body.Code)
+		})
+	}
+}
+
 func TestLoginHandler(t *testing.T) {
 	srv := newServer(t)
 	rec := postJSON(t, srv, "/auth/register", `{"display_name":"John Doe","email":"john@example.com","password":"secret123"}`)
