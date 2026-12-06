@@ -83,6 +83,38 @@ func TestRegisterEmailTaken(t *testing.T) {
 	assert.Equal(t, apperr.Conflict, appError(t, err).Code)
 }
 
+func TestRegisterUsernameTaken(t *testing.T) {
+	ctx := context.Background()
+	svc, tx := newService(t)
+	_, err := db.New(tx).CreateUser(ctx, db.CreateUserParams{Username: "taken", DisplayName: "A", Email: "a@example.com"})
+	require.NoError(t, err)
+
+	names := []string{"taken", "TAKEN", "free"}
+	auth.SetNewUsername(svc, func() string {
+		name := names[0]
+		names = names[1:]
+		return name
+	})
+
+	sess := register(t, svc, "jane@example.com")
+	assert.Equal(t, "free", sess.User.Username)
+	assertSession(t, svc, tx, sess)
+}
+
+func TestRegisterNoFreeUsername(t *testing.T) {
+	ctx := context.Background()
+	svc, tx := newService(t)
+	_, err := db.New(tx).CreateUser(ctx, db.CreateUserParams{Username: "taken", DisplayName: "A", Email: "a@example.com"})
+	require.NoError(t, err)
+	auth.SetNewUsername(svc, func() string { return "taken" })
+
+	_, err = svc.Register(ctx, auth.RegisterParams{DisplayName: "Jane", Email: "jane@example.com", Password: "secret123"}, testClient)
+	require.Error(t, err)
+
+	_, err = db.New(tx).GetUserByLogin(ctx, "jane@example.com")
+	assert.ErrorIs(t, err, pgx.ErrNoRows)
+}
+
 func TestRegisterInvalid(t *testing.T) {
 	tests := []struct {
 		name   string
@@ -274,6 +306,19 @@ func TestLogout(t *testing.T) {
 	assert.NoError(t, svc.Logout(ctx, ""), "no token")
 }
 
+func TestDeleteExpiredSessions(t *testing.T) {
+	ctx := context.Background()
+	svc, tx := newService(t)
+	expired := register(t, svc, "old@example.com")
+	alive := register(t, svc, "jane@example.com")
+	_, err := tx.Exec(ctx, "UPDATE sessions SET expires_at = now() - interval '1 minute' WHERE user_id = $1", expired.User.ID)
+	require.NoError(t, err)
+
+	require.NoError(t, svc.DeleteExpiredSessions(ctx))
+	assert.Equal(t, 0, countSessions(t, tx, expired.User.ID))
+	assert.Equal(t, 1, countSessions(t, tx, alive.User.ID))
+}
+
 func TestParseAccessTokenRejects(t *testing.T) {
 	svc, _ := newService(t)
 	sess := register(t, svc, "jane@example.com")
@@ -308,10 +353,9 @@ func ban(email string) func(t *testing.T, tx pgx.Tx) {
 func assertSession(t *testing.T, svc *auth.Service, tx pgx.Tx, sess auth.Session) {
 	t.Helper()
 
-	claims, err := svc.ParseAccessToken(sess.AccessToken)
+	userID, err := svc.ParseAccessToken(sess.AccessToken)
 	require.NoError(t, err)
-	assert.Equal(t, sess.User.ID.String(), claims.Subject)
-	assert.Equal(t, sess.User.Role, claims.Role)
+	assert.Equal(t, sess.User.ID, userID)
 	assert.WithinDuration(t, time.Now().Add(testConfig.AccessTTL), sess.AccessExpiresAt, time.Minute)
 
 	hash := sha256.Sum256([]byte(sess.RefreshToken))

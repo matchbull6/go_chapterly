@@ -50,6 +50,23 @@ func (q *Queries) CreateUser(ctx context.Context, arg CreateUserParams) (User, e
 	return i, err
 }
 
+const getUserAccess = `-- name: GetUserAccess :one
+SELECT role, is_banned FROM users
+WHERE id = $1
+`
+
+type GetUserAccessRow struct {
+	Role     string
+	IsBanned bool
+}
+
+func (q *Queries) GetUserAccess(ctx context.Context, id uuid.UUID) (GetUserAccessRow, error) {
+	row := q.db.QueryRow(ctx, getUserAccess, id)
+	var i GetUserAccessRow
+	err := row.Scan(&i.Role, &i.IsBanned)
+	return i, err
+}
+
 const getUserByID = `-- name: GetUserByID :one
 SELECT id, username, display_name, email, password_hash, avatar_key, bio, role, is_banned, ban_reason, last_login_at, created_at, updated_at FROM users
 WHERE id = $1

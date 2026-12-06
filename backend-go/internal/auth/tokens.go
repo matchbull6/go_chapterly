@@ -7,19 +7,14 @@ import (
 	"time"
 
 	"github.com/golang-jwt/jwt/v5"
+	"github.com/google/uuid"
 
 	"github.com/matchbull6/go_chapterly/backend-go/internal/db"
 )
 
-type Claims struct {
-	Role string `json:"role"`
-	jwt.RegisteredClaims
-}
-
 func (s *Service) newAccessToken(user db.User, now time.Time) (string, time.Time, error) {
 	expiresAt := now.Add(s.cfg.AccessTTL)
-	claims := Claims{
-		Role:      user.Role,
+	claims := jwt.RegisteredClaims{
 		Subject:   user.ID.String(),
 		IssuedAt:  jwt.NewNumericDate(now),
 		ExpiresAt: jwt.NewNumericDate(expiresAt),
@@ -31,15 +26,15 @@ func (s *Service) newAccessToken(user db.User, now time.Time) (string, time.Time
 	return token, expiresAt, nil
 }
 
-func (s *Service) ParseAccessToken(token string) (Claims, error) {
-	var claims Claims
+func (s *Service) ParseAccessToken(token string) (uuid.UUID, error) {
+	var claims jwt.RegisteredClaims
 	_, err := jwt.ParseWithClaims(token, &claims, func(*jwt.Token) (any, error) {
 		return s.cfg.JWTSecret, nil
 	}, jwt.WithValidMethods([]string{jwt.SigningMethodHS256.Alg()}), jwt.WithExpirationRequired())
 	if err != nil {
-		return Claims{}, err
+		return uuid.Nil, err
 	}
-	return claims, nil
+	return uuid.Parse(claims.Subject)
 }
 
 func newRefreshToken() string {

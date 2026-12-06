@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log/slog"
 	"math/rand/v2"
 	"net/netip"
 	"strings"
@@ -45,10 +46,11 @@ type Config struct {
 }
 
 type Service struct {
-	db        DB
-	q         *db.Queries
-	cfg       Config
-	dummyHash []byte
+	db          DB
+	q           *db.Queries
+	cfg         Config
+	dummyHash   []byte
+	newUsername func() string
 }
 
 func NewService(conn DB, cfg Config) (*Service, error) {
@@ -56,7 +58,7 @@ func NewService(conn DB, cfg Config) (*Service, error) {
 	if err != nil {
 		return nil, fmt.Errorf("dummy hash: %w", err)
 	}
-	return &Service{db: conn, q: db.New(conn), cfg: cfg, dummyHash: dummyHash}, nil
+	return &Service{db: conn, q: db.New(conn), cfg: cfg, dummyHash: dummyHash, newUsername: newUsername}, nil
 }
 
 type Client struct {
@@ -84,11 +86,24 @@ type LoginParams struct {
 }
 
 func (s *Service) Register(ctx context.Context, p RegisterParams, c Client) (Session, error) {
-	user, err := s.createUser(ctx, p)
+	params, err := s.newUserParams(p)
 	if err != nil {
 		return Session{}, err
 	}
-	return s.startSession(ctx, s.q, user, c)
+
+	var sess Session
+	err = pgx.BeginFunc(ctx, s.db, func(tx pgx.Tx) error {
+		user, err := s.createUser(ctx, tx, params)
+		if err != nil {
+			return err
+		}
+		sess, err = s.startSession(ctx, s.q.WithTx(tx), user, c)
+		return err
+	})
+	if err != nil {
+		return Session{}, err
+	}
+	return sess, nil
 }
 
 func (s *Service) Login(ctx context.Context, p LoginParams, c Client) (Session, error) {
@@ -172,27 +187,42 @@ func (s *Service) Logout(ctx context.Context, refreshToken string) error {
 	return nil
 }
 
-func (s *Service) createUser(ctx context.Context, p RegisterParams) (db.User, error) {
+func (s *Service) newUserParams(p RegisterParams) (db.CreateUserParams, error) {
 	displayName := strings.TrimSpace(p.DisplayName)
 	if displayName == "" {
-		return db.User{}, apperr.Invalid("display_name", "is required")
+		return db.CreateUserParams{}, apperr.Invalid("display_name", "is required")
 	}
 	if len(p.Password) > maxPasswordBytes {
-		return db.User{}, apperr.Invalid("password", fmt.Sprintf("must be at most %d bytes", maxPasswordBytes))
+		return db.CreateUserParams{}, apperr.Invalid("password", fmt.Sprintf("must be at most %d bytes", maxPasswordBytes))
 	}
 
 	hash, err := bcrypt.GenerateFromPassword([]byte(p.Password), s.cfg.PasswordCost)
 	if err != nil {
-		return db.User{}, fmt.Errorf("hash password: %w", err)
+		return db.CreateUserParams{}, fmt.Errorf("hash password: %w", err)
 	}
 	passwordHash := string(hash)
+	return db.CreateUserParams{DisplayName: displayName, Email: p.Email, PasswordHash: &passwordHash}, nil
+}
 
+func (s *Service) DeleteExpiredSessions(ctx context.Context) error {
+	n, err := s.q.DeleteExpiredSessions(ctx)
+	if err != nil {
+		return fmt.Errorf("delete expired sessions: %w", err)
+	}
+	if n > 0 {
+		slog.InfoContext(ctx, "expired sessions deleted", "count", n)
+	}
+	return nil
+}
+
+func (s *Service) createUser(ctx context.Context, tx pgx.Tx, params db.CreateUserParams) (db.User, error) {
 	for range usernameAttempts {
-		user, err := s.q.CreateUser(ctx, db.CreateUserParams{
-			Username:     newUsername(),
-			DisplayName:  displayName,
-			Email:        p.Email,
-			PasswordHash: &passwordHash,
+		params.Username = s.newUsername()
+		var user db.User
+		err := pgx.BeginFunc(ctx, tx, func(sp pgx.Tx) error {
+			var err error
+			user, err = s.q.WithTx(sp).CreateUser(ctx, params)
+			return err
 		})
 		if err == nil {
 			return user, nil
