@@ -3,6 +3,7 @@ package worker_test
 import (
 	"context"
 	"errors"
+	"sync/atomic"
 	"testing"
 	"testing/synctest"
 	"time"
@@ -15,12 +16,11 @@ import (
 func TestEvery(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		ctx, cancel := context.WithCancel(t.Context())
-		runs := 0
+		var runs atomic.Int32
 		done := make(chan struct{})
 		go func() {
 			worker.Every(ctx, "test", time.Hour, func(context.Context) error {
-				runs++
-				switch runs {
+				switch runs.Add(1) {
 				case 1:
 					panic("boom")
 				case 2:
@@ -32,18 +32,18 @@ func TestEvery(t *testing.T) {
 		}()
 
 		synctest.Wait()
-		assert.Equal(t, 1, runs, "runs immediately")
+		assert.Equal(t, int32(1), runs.Load(), "runs immediately")
 
 		time.Sleep(time.Hour)
 		synctest.Wait()
-		assert.Equal(t, 2, runs, "survives panic")
+		assert.Equal(t, int32(2), runs.Load(), "survives panic")
 
 		time.Sleep(time.Hour)
 		synctest.Wait()
-		assert.Equal(t, 3, runs, "survives error")
+		assert.Equal(t, int32(3), runs.Load(), "survives error")
 
 		cancel()
 		<-done
-		assert.Equal(t, 3, runs)
+		assert.Equal(t, int32(3), runs.Load())
 	})
 }
