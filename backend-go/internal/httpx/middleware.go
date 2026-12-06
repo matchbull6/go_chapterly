@@ -81,6 +81,7 @@ func Logger(next http.Handler) http.Handler {
 		slog.InfoContext(r.Context(), "request",
 			"method", r.Method,
 			"path", r.URL.Path,
+			"ip", ClientIP(r).String(),
 			"status", rec.status,
 			"bytes", rec.bytes,
 			"duration", time.Since(start),

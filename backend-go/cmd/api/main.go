@@ -48,6 +48,9 @@ func run() error {
 	}
 
 	slog.SetDefault(newLogger(cfg))
+	if cfg.Env == config.EnvProd && len(cfg.TrustedProxies) == 0 {
+		slog.Warn("TRUSTED_PROXIES is empty: behind a reverse proxy all clients share the proxy IP in rate limits and sessions")
+	}
 
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
@@ -89,7 +92,7 @@ func run() error {
 	})
 
 	srv := &http.Server{
-		Handler:           routes(pool, authSvc, authH, usersH),
+		Handler:           routes(cfg, pool, authSvc, authH, usersH),
 		ReadHeaderTimeout: 5 * time.Second,
 		ReadTimeout:       15 * time.Second,
 		WriteTimeout:      writeTimeout,
