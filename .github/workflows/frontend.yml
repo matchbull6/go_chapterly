@@ -24,6 +24,7 @@ jobs:
           filters: |
             frontend:
               - "frontend/**"
+              - "api/**"
               - ".github/workflows/frontend.yml"
 
   frontend-check:
@@ -44,6 +45,8 @@ jobs:
           cache: pnpm
           cache-dependency-path: frontend/pnpm-lock.yaml
       - run: pnpm install --frozen-lockfile
+      - name: api types up to date
+        run: pnpm gen:api && git diff --exit-code -- src/lib/api/schema.d.ts
       - run: pnpm lint
       - run: pnpm typecheck
       - run: pnpm build

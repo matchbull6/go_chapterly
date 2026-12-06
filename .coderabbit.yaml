@@ -10,6 +10,8 @@ reviews:
   path_filters:
     - "!backend-go/internal/db/**"
     - "!backend-go/go.sum"
+    - "!frontend/pnpm-lock.yaml"
+    - "!frontend/src/lib/api/schema.d.ts"
   path_instructions:
     - path: "backend-go/**/*.go"
       instructions: |
