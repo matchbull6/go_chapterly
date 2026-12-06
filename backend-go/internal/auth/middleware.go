@@ -1,24 +1,32 @@
 package auth
 
 import (
+	"errors"
+	"fmt"
 	"net/http"
 	"strings"
 
-	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
 
+	"github.com/matchbull6/go_chapterly/backend-go/internal/httpx"
 	"github.com/matchbull6/go_chapterly/backend-go/internal/identity"
 )
 
 func (s *Service) Authenticate(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if id, ok := s.identify(r); ok {
+		id, ok, err := s.identify(r)
+		if err != nil {
+			httpx.WriteError(w, r, err)
+			return
+		}
+		if ok {
 			r = r.WithContext(identity.With(r.Context(), id))
 		}
 		next.ServeHTTP(w, r)
 	})
 }
 
-func (s *Service) identify(r *http.Request) (identity.Identity, bool) {
+func (s *Service) identify(r *http.Request) (identity.Identity, bool, error) {
 	token := bearerToken(r)
 	if token == "" {
 		if c, err := r.Cookie(AccessCookie); err == nil {
@@ -26,18 +34,25 @@ func (s *Service) identify(r *http.Request) (identity.Identity, bool) {
 		}
 	}
 	if token == "" {
-		return identity.Identity{}, false
+		return identity.Identity{}, false, nil
 	}
 
-	claims, err := s.ParseAccessToken(token)
+	userID, err := s.ParseAccessToken(token)
 	if err != nil {
-		return identity.Identity{}, false
+		return identity.Identity{}, false, nil
 	}
-	userID, err := uuid.Parse(claims.Subject)
+
+	access, err := s.q.GetUserAccess(r.Context(), userID)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return identity.Identity{}, false, nil
+	}
 	if err != nil {
-		return identity.Identity{}, false
+		return identity.Identity{}, false, fmt.Errorf("get user access: %w", err)
 	}
-	return identity.Identity{UserID: userID, Role: claims.Role}, true
+	if access.IsBanned {
+		return identity.Identity{}, false, nil
+	}
+	return identity.Identity{UserID: userID, Role: access.Role}, true, nil
 }
 
 func bearerToken(r *http.Request) string {

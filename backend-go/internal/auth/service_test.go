@@ -308,10 +308,9 @@ func ban(email string) func(t *testing.T, tx pgx.Tx) {
 func assertSession(t *testing.T, svc *auth.Service, tx pgx.Tx, sess auth.Session) {
 	t.Helper()
 
-	claims, err := svc.ParseAccessToken(sess.AccessToken)
+	userID, err := svc.ParseAccessToken(sess.AccessToken)
 	require.NoError(t, err)
-	assert.Equal(t, sess.User.ID.String(), claims.Subject)
-	assert.Equal(t, sess.User.Role, claims.Role)
+	assert.Equal(t, sess.User.ID, userID)
 	assert.WithinDuration(t, time.Now().Add(testConfig.AccessTTL), sess.AccessExpiresAt, time.Minute)
 
 	hash := sha256.Sum256([]byte(sess.RefreshToken))

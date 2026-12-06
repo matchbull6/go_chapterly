@@ -1,6 +1,7 @@
 package auth_test
 
 import (
+	"context"
 	"net/http"
 	"net/http/httptest"
 	"testing"
@@ -15,37 +16,34 @@ import (
 	"github.com/matchbull6/go_chapterly/backend-go/internal/identity"
 )
 
-func signToken(t *testing.T, secret []byte, method jwt.SigningMethod, claims auth.Claims) string {
+func signToken(t *testing.T, secret []byte, method jwt.SigningMethod, subject string, ttl time.Duration) string {
 	t.Helper()
-	token, err := jwt.NewWithClaims(method, claims).SignedString(secret)
+	now := time.Now()
+	token, err := jwt.NewWithClaims(method, jwt.RegisteredClaims{
+		Subject:   subject,
+		IssuedAt:  jwt.NewNumericDate(now),
+		ExpiresAt: jwt.NewNumericDate(now.Add(ttl)),
+	}).SignedString(secret)
 	require.NoError(t, err)
 	return token
 }
 
-func validClaims(userID string) auth.Claims {
-	now := time.Now()
-	return auth.Claims{
-		Role:      "moderator",
-		Subject:   userID,
-		IssuedAt:  jwt.NewNumericDate(now),
-		ExpiresAt: jwt.NewNumericDate(now.Add(time.Minute)),
-	}
-}
-
 func TestAuthenticate(t *testing.T) {
-	svc, err := auth.NewService(nil, testConfig)
+	ctx := context.Background()
+	svc, tx := newService(t)
+	user := register(t, svc, "jane@example.com").User
+	banned := register(t, svc, "banned@example.com").User
+	_, err := tx.Exec(ctx, "UPDATE users SET role = 'moderator' WHERE id = $1", user.ID)
 	require.NoError(t, err)
+	ban("banned@example.com")(t, tx)
 
-	userID := uuid.New()
-	valid := signToken(t, testConfig.JWTSecret, jwt.SigningMethodHS256, validClaims(userID.String()))
-
-	expiredClaims := validClaims(userID.String())
-	expiredClaims.ExpiresAt = jwt.NewNumericDate(time.Now().Add(-time.Minute))
-	expired := signToken(t, testConfig.JWTSecret, jwt.SigningMethodHS256, expiredClaims)
-
-	foreign := signToken(t, []byte("another-secret-another-secret-123"), jwt.SigningMethodHS256, validClaims(userID.String()))
-	hs512 := signToken(t, testConfig.JWTSecret, jwt.SigningMethodHS512, validClaims(userID.String()))
-	badSubject := signToken(t, testConfig.JWTSecret, jwt.SigningMethodHS256, validClaims("not-a-uuid"))
+	sign := func(subject string) string {
+		return signToken(t, testConfig.JWTSecret, jwt.SigningMethodHS256, subject, time.Minute)
+	}
+	valid := sign(user.ID.String())
+	expired := signToken(t, testConfig.JWTSecret, jwt.SigningMethodHS256, user.ID.String(), -time.Minute)
+	foreign := signToken(t, []byte("another-secret-another-secret-123"), jwt.SigningMethodHS256, user.ID.String(), time.Minute)
+	hs512 := signToken(t, testConfig.JWTSecret, jwt.SigningMethodHS512, user.ID.String(), time.Minute)
 
 	tests := []struct {
 		name   string
@@ -62,7 +60,9 @@ func TestAuthenticate(t *testing.T) {
 		{name: "expired", header: "Bearer " + expired},
 		{name: "foreign signature", header: "Bearer " + foreign},
 		{name: "other algorithm", header: "Bearer " + hs512},
-		{name: "subject is not uuid", header: "Bearer " + badSubject},
+		{name: "subject is not uuid", header: "Bearer " + sign("not-a-uuid")},
+		{name: "unknown user", header: "Bearer " + sign(uuid.NewString())},
+		{name: "banned user", header: "Bearer " + sign(banned.ID.String())},
 		{name: "garbage", cookie: "garbage"},
 	}
 
@@ -85,7 +85,7 @@ func TestAuthenticate(t *testing.T) {
 
 			require.Equal(t, tt.want, ok)
 			if tt.want {
-				assert.Equal(t, identity.Identity{UserID: userID, Role: "moderator"}, got)
+				assert.Equal(t, identity.Identity{UserID: user.ID, Role: "moderator"}, got, "role comes from the database")
 			}
 		})
 	}

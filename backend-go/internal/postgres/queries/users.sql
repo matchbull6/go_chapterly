@@ -16,3 +16,7 @@ WHERE lower(email) = lower(sqlc.arg('login'))
 UPDATE users
 SET last_login_at = now()
 WHERE id = $1;
+
+-- name: GetUserAccess :one
+SELECT role, is_banned FROM users
+WHERE id = $1;
