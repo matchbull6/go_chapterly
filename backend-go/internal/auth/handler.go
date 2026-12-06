@@ -32,12 +32,6 @@ func NewHandler(svc *Service, cookies CookieConfig) *Handler {
 	return &Handler{svc: svc, cookies: cookies}
 }
 
-func (h *Handler) Routes(mux *http.ServeMux) {
-	mux.Handle("POST /auth/register", httpx.HandleW(http.StatusCreated, h.register))
-	mux.Handle("POST /auth/login", httpx.HandleW(http.StatusOK, h.login))
-	mux.Handle("POST /auth/refresh", httpx.HandleW(http.StatusOK, h.refresh))
-}
-
 type RegisterRequest struct {
 	DisplayName string `json:"display_name" validate:"required,max=100"`
 	Email       string `json:"email" validate:"required,email,max=254"`
@@ -57,7 +51,7 @@ type RefreshResponse struct {
 	AccessExpiresAt time.Time `json:"access_expires_at"`
 }
 
-func (h *Handler) register(w http.ResponseWriter, r *http.Request, req RegisterRequest) (AuthResponse, error) {
+func (h *Handler) Register(w http.ResponseWriter, r *http.Request, req RegisterRequest) (AuthResponse, error) {
 	sess, err := h.svc.Register(r.Context(), RegisterParams(req), clientFrom(r))
 	if err != nil {
 		return AuthResponse{}, err
@@ -66,7 +60,7 @@ func (h *Handler) register(w http.ResponseWriter, r *http.Request, req RegisterR
 	return AuthResponse{User: users.NewResponse(sess.User)}, nil
 }
 
-func (h *Handler) login(w http.ResponseWriter, r *http.Request, req LoginRequest) (AuthResponse, error) {
+func (h *Handler) Login(w http.ResponseWriter, r *http.Request, req LoginRequest) (AuthResponse, error) {
 	sess, err := h.svc.Login(r.Context(), LoginParams(req), clientFrom(r))
 	if err != nil {
 		return AuthResponse{}, err
@@ -75,7 +69,7 @@ func (h *Handler) login(w http.ResponseWriter, r *http.Request, req LoginRequest
 	return AuthResponse{User: users.NewResponse(sess.User)}, nil
 }
 
-func (h *Handler) refresh(w http.ResponseWriter, r *http.Request, _ httpx.Empty) (RefreshResponse, error) {
+func (h *Handler) Refresh(w http.ResponseWriter, r *http.Request, _ httpx.Empty) (RefreshResponse, error) {
 	var token string
 	if c, err := r.Cookie(RefreshCookie); err == nil {
 		token = c.Value

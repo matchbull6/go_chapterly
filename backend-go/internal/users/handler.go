@@ -45,11 +45,7 @@ func NewHandler(q *db.Queries) *Handler {
 	return &Handler{q: q}
 }
 
-func (h *Handler) Routes(mux *http.ServeMux) {
-	mux.Handle("GET /users/me", identity.Require(httpx.Handle(http.StatusOK, h.me)))
-}
-
-func (h *Handler) me(r *http.Request, _ httpx.Empty) (Response, error) {
+func (h *Handler) Me(r *http.Request, _ httpx.Empty) (Response, error) {
 	id, _ := identity.From(r.Context())
 	user, err := h.q.GetUserByID(r.Context(), id.UserID)
 	if errors.Is(err, pgx.ErrNoRows) {

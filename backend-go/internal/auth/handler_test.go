@@ -11,14 +11,18 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/matchbull6/go_chapterly/backend-go/internal/auth"
+	"github.com/matchbull6/go_chapterly/backend-go/internal/httpx"
 )
 
 const refreshPath = "/api/v1/auth"
 
 func newServer(t *testing.T) http.Handler {
 	svc, _ := newService(t)
+	h := auth.NewHandler(svc, auth.CookieConfig{Secure: true, RefreshPath: refreshPath})
 	mux := http.NewServeMux()
-	auth.NewHandler(svc, auth.CookieConfig{Secure: true, RefreshPath: refreshPath}).Routes(mux)
+	mux.Handle("POST /auth/register", httpx.HandleW(http.StatusCreated, h.Register))
+	mux.Handle("POST /auth/login", httpx.HandleW(http.StatusOK, h.Login))
+	mux.Handle("POST /auth/refresh", httpx.HandleW(http.StatusOK, h.Refresh))
 	return mux
 }
 

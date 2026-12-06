@@ -17,14 +17,12 @@ import (
 	"github.com/matchbull6/go_chapterly/backend-go/internal/auth"
 	"github.com/matchbull6/go_chapterly/backend-go/internal/config"
 	"github.com/matchbull6/go_chapterly/backend-go/internal/db"
-	"github.com/matchbull6/go_chapterly/backend-go/internal/health"
 	"github.com/matchbull6/go_chapterly/backend-go/internal/httpx"
 	"github.com/matchbull6/go_chapterly/backend-go/internal/postgres"
 	"github.com/matchbull6/go_chapterly/backend-go/internal/users"
 )
 
 const (
-	apiPrefix       = "/api/v1"
 	writeTimeout    = 15 * time.Second
 	shutdownTimeout = 20 * time.Second
 )
@@ -63,9 +61,6 @@ func run() error {
 		}
 	}
 
-	mux := http.NewServeMux()
-	mux.Handle("GET /health", health.Handler(pool))
-
 	authSvc, err := auth.NewService(pool, auth.Config{
 		JWTSecret:    []byte(cfg.JWTSecret),
 		AccessTTL:    cfg.AccessTokenTTL,
@@ -76,16 +71,14 @@ func run() error {
 		return err
 	}
 
-	api := http.NewServeMux()
-	auth.NewHandler(authSvc, auth.CookieConfig{
+	authH := auth.NewHandler(authSvc, auth.CookieConfig{
 		Secure:      cfg.CookieSecure,
 		RefreshPath: apiPrefix + "/auth",
-	}).Routes(api)
-	users.NewHandler(db.New(pool)).Routes(api)
-	mux.Handle(apiPrefix+"/", http.StripPrefix(apiPrefix, authSvc.Authenticate(api)))
+	})
+	usersH := users.NewHandler(db.New(pool))
 
 	srv := &http.Server{
-		Handler:           httpx.Chain(mux, httpx.RequestID, httpx.Logger, httpx.Recover),
+		Handler:           routes(pool, authSvc, authH, usersH),
 		ReadHeaderTimeout: 5 * time.Second,
 		ReadTimeout:       15 * time.Second,
 		WriteTimeout:      writeTimeout,

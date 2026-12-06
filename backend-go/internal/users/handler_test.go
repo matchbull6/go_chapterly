@@ -11,6 +11,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/matchbull6/go_chapterly/backend-go/internal/db"
+	"github.com/matchbull6/go_chapterly/backend-go/internal/httpx"
 	"github.com/matchbull6/go_chapterly/backend-go/internal/identity"
 	"github.com/matchbull6/go_chapterly/backend-go/internal/testdb"
 	"github.com/matchbull6/go_chapterly/backend-go/internal/users"
@@ -26,7 +27,7 @@ func TestMe(t *testing.T) {
 	require.NoError(t, err)
 
 	mux := http.NewServeMux()
-	users.NewHandler(q).Routes(mux)
+	mux.Handle("GET /users/me", identity.Require(httpx.Handle(http.StatusOK, users.NewHandler(q).Me)))
 
 	get := func(id *identity.Identity) *httptest.ResponseRecorder {
 		req := httptest.NewRequest(http.MethodGet, "/users/me", nil)
