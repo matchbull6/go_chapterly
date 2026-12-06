@@ -1,0 +1,3 @@
+api/openapi.yaml:
+  operation-4xx-response:
+    - '#/paths/~1auth~1logout/post/responses'

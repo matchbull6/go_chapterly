@@ -10,6 +10,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"github.com/matchbull6/go_chapterly/backend-go/internal/apitest"
 	"github.com/matchbull6/go_chapterly/backend-go/internal/auth"
 	"github.com/matchbull6/go_chapterly/backend-go/internal/httpx"
 )
@@ -27,18 +28,20 @@ func newServer(t *testing.T) http.Handler {
 	return mux
 }
 
-func postJSON(h http.Handler, path, body string) *httptest.ResponseRecorder {
+func postJSON(t *testing.T, h http.Handler, path, body string) *httptest.ResponseRecorder {
+	t.Helper()
 	req := httptest.NewRequest(http.MethodPost, path, strings.NewReader(body))
 	req.Header.Set("Content-Type", "application/json")
 	rec := httptest.NewRecorder()
 	h.ServeHTTP(rec, req)
+	apitest.Check(t, req, rec)
 	return rec
 }
 
 func TestRegisterHandler(t *testing.T) {
 	srv := newServer(t)
 
-	rec := postJSON(srv, "/auth/register", `{"display_name":"John Doe","email":"john@example.com","password":"secret123"}`)
+	rec := postJSON(t, srv, "/auth/register", `{"display_name":"John Doe","email":"john@example.com","password":"secret123"}`)
 	require.Equal(t, http.StatusCreated, rec.Code, rec.Body.String())
 
 	var body map[string]map[string]any
@@ -55,14 +58,14 @@ func TestRegisterHandler(t *testing.T) {
 	assert.NotContains(t, user, "password_hash")
 	assertAuthCookies(t, rec)
 
-	rec = postJSON(srv, "/auth/register", `{"display_name":"Other","email":"JOHN@example.com","password":"secret123"}`)
+	rec = postJSON(t, srv, "/auth/register", `{"display_name":"Other","email":"JOHN@example.com","password":"secret123"}`)
 	assert.Equal(t, http.StatusConflict, rec.Code)
 	assert.JSONEq(t, `{"code":"CONFLICT","message":"Email is taken"}`, rec.Body.String())
 	assert.Empty(t, rec.Result().Cookies())
 }
 
 func TestRegisterHandlerValidation(t *testing.T) {
-	rec := postJSON(newServer(t), "/auth/register", `{"display_name":"","email":"nope","password":"123"}`)
+	rec := postJSON(t, newServer(t), "/auth/register", `{"display_name":"","email":"nope","password":"123"}`)
 
 	assert.Equal(t, http.StatusUnprocessableEntity, rec.Code)
 	assert.JSONEq(t, `{
@@ -78,17 +81,17 @@ func TestRegisterHandlerValidation(t *testing.T) {
 
 func TestLoginHandler(t *testing.T) {
 	srv := newServer(t)
-	rec := postJSON(srv, "/auth/register", `{"display_name":"John Doe","email":"john@example.com","password":"secret123"}`)
+	rec := postJSON(t, srv, "/auth/register", `{"display_name":"John Doe","email":"john@example.com","password":"secret123"}`)
 	require.Equal(t, http.StatusCreated, rec.Code, rec.Body.String())
 
-	rec = postJSON(srv, "/auth/login", `{"login":"john@example.com","password":"secret123"}`)
+	rec = postJSON(t, srv, "/auth/login", `{"login":"john@example.com","password":"secret123"}`)
 	require.Equal(t, http.StatusOK, rec.Code, rec.Body.String())
 	var body map[string]map[string]any
 	require.NoError(t, json.Unmarshal(rec.Body.Bytes(), &body))
 	assert.Equal(t, "john@example.com", body["user"]["email"])
 	assertAuthCookies(t, rec)
 
-	rec = postJSON(srv, "/auth/login", `{"login":"john@example.com","password":"wrong-password"}`)
+	rec = postJSON(t, srv, "/auth/login", `{"login":"john@example.com","password":"wrong-password"}`)
 	assert.Equal(t, http.StatusUnauthorized, rec.Code)
 	assert.JSONEq(t, `{"code":"INVALID_CREDENTIALS","message":"Invalid login or password"}`, rec.Body.String())
 	assert.Empty(t, rec.Result().Cookies())
@@ -96,11 +99,11 @@ func TestLoginHandler(t *testing.T) {
 
 func TestRefreshHandler(t *testing.T) {
 	srv := newServer(t)
-	rec := postJSON(srv, "/auth/register", `{"display_name":"John Doe","email":"john@example.com","password":"secret123"}`)
+	rec := postJSON(t, srv, "/auth/register", `{"display_name":"John Doe","email":"john@example.com","password":"secret123"}`)
 	require.Equal(t, http.StatusCreated, rec.Code, rec.Body.String())
 	oldRefresh := cookieValue(rec, auth.RefreshCookie)
 
-	rec = postWithRefresh(srv, "/auth/refresh", oldRefresh)
+	rec = postWithRefresh(t, srv, "/auth/refresh", oldRefresh)
 	require.Equal(t, http.StatusOK, rec.Code, rec.Body.String())
 	var body map[string]string
 	require.NoError(t, json.Unmarshal(rec.Body.Bytes(), &body))
@@ -109,7 +112,7 @@ func TestRefreshHandler(t *testing.T) {
 	assert.NotEqual(t, oldRefresh, cookieValue(rec, auth.RefreshCookie))
 
 	for name, token := range map[string]string{"rotated token": oldRefresh, "no cookie": ""} {
-		rec = postWithRefresh(srv, "/auth/refresh", token)
+		rec = postWithRefresh(t, srv, "/auth/refresh", token)
 		assert.Equal(t, http.StatusUnauthorized, rec.Code, name)
 		assert.JSONEq(t, `{"code":"UNAUTHORIZED","message":"Session is invalid or expired"}`, rec.Body.String(), name)
 		assertClearedCookies(t, rec)
@@ -118,32 +121,34 @@ func TestRefreshHandler(t *testing.T) {
 
 func TestLogoutHandler(t *testing.T) {
 	srv := newServer(t)
-	rec := postJSON(srv, "/auth/register", `{"display_name":"John Doe","email":"john@example.com","password":"secret123"}`)
+	rec := postJSON(t, srv, "/auth/register", `{"display_name":"John Doe","email":"john@example.com","password":"secret123"}`)
 	require.Equal(t, http.StatusCreated, rec.Code, rec.Body.String())
 	token := cookieValue(rec, auth.RefreshCookie)
 
 	for _, name := range []string{"logout", "repeated logout"} {
-		rec = postWithRefresh(srv, "/auth/logout", token)
+		rec = postWithRefresh(t, srv, "/auth/logout", token)
 		assert.Equal(t, http.StatusNoContent, rec.Code, name)
 		assert.Empty(t, rec.Body.String(), name)
 		assertClearedCookies(t, rec)
 	}
 
-	rec = postWithRefresh(srv, "/auth/logout", "")
+	rec = postWithRefresh(t, srv, "/auth/logout", "")
 	assert.Equal(t, http.StatusNoContent, rec.Code, "no cookie")
 	assertClearedCookies(t, rec)
 
-	rec = postWithRefresh(srv, "/auth/refresh", token)
+	rec = postWithRefresh(t, srv, "/auth/refresh", token)
 	assert.Equal(t, http.StatusUnauthorized, rec.Code, "session is gone")
 }
 
-func postWithRefresh(h http.Handler, path, token string) *httptest.ResponseRecorder {
+func postWithRefresh(t *testing.T, h http.Handler, path, token string) *httptest.ResponseRecorder {
+	t.Helper()
 	req := httptest.NewRequest(http.MethodPost, path, nil)
 	if token != "" {
 		req.AddCookie(&http.Cookie{Name: auth.RefreshCookie, Value: token})
 	}
 	rec := httptest.NewRecorder()
 	h.ServeHTTP(rec, req)
+	apitest.Check(t, req, rec)
 	return rec
 }
 

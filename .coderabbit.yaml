@@ -19,6 +19,10 @@ reviews:
         HTTP handlers use httpx.Handle / httpx.HandleW; errors returned to clients must be *apperr.Error, anything else becomes 500.
         Tests use a real Postgres via internal/testdb (transaction rolled back after each test); do not suggest mocking the database.
         Focus on correctness, security (auth, cookies, tokens, SQL) and concurrency.
+    - path: "api/openapi.yaml"
+      instructions: |
+        OpenAPI 3.0 contract shared by the Go backend and the Next.js frontend.
+        Go handler tests validate every response against it via internal/apitest, so check that changes match the Go structs and status codes.
     - path: "backend-go/internal/postgres/migrations/*.sql"
       instructions: |
         goose migrations. Applied migrations must never be edited; check that Down reverses Up.
