@@ -41,6 +41,8 @@ jobs:
           cache-dependency-path: backend-go/go.sum
       - name: gofmt
         run: test -z "$(gofmt -l .)" || { gofmt -l .; exit 1; }
+      - name: go mod tidy
+        run: go mod tidy -diff
       - name: sqlc diff
         run: go tool sqlc diff
       - run: go vet ./...
