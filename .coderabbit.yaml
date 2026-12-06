@@ -23,6 +23,11 @@ reviews:
       instructions: |
         OpenAPI 3.0 contract shared by the Go backend and the Next.js frontend.
         Go handler tests validate every response against it via internal/apitest, so check that changes match the Go structs and status codes.
+    - path: "frontend/**"
+      instructions: |
+        Next.js 16 App Router, React 19, TypeScript strict, Tailwind CSS 4, pnpm.
+        Code comments are intentionally absent: do not suggest adding comments.
+        The API contract is api/openapi.yaml; the Go backend sets httpOnly auth cookies.
     - path: "backend-go/internal/postgres/migrations/*.sql"
       instructions: |
         goose migrations. Applied migrations must never be edited; check that Down reverses Up.
