@@ -18,7 +18,10 @@ const (
 	EnvProd Env = "prod"
 )
 
-const minJWTSecretBytes = 32
+const (
+	minJWTSecretBytes = 32
+	mappedPrefixBits  = 96
+)
 
 type Config struct {
 	Env             Env
@@ -118,6 +121,12 @@ func parsePrefixes(key string) ([]netip.Prefix, error) {
 		prefix, err := netip.ParsePrefix(v)
 		if err != nil {
 			return nil, fmt.Errorf("%s: %q is not an IP or CIDR", key, v)
+		}
+		if prefix.Addr().Is4In6() {
+			if prefix.Bits() < mappedPrefixBits {
+				return nil, fmt.Errorf("%s: %q is an IPv4-mapped prefix shorter than /%d", key, v, mappedPrefixBits)
+			}
+			prefix = netip.PrefixFrom(prefix.Addr().Unmap(), prefix.Bits()-mappedPrefixBits)
 		}
 		prefixes = append(prefixes, prefix.Masked())
 	}

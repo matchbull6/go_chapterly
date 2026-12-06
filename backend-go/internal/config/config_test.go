@@ -17,6 +17,7 @@ const (
 var keys = []string{
 	"APP_ENV", "HTTP_ADDR", "LOG_LEVEL", "DATABASE_URL", "MIGRATE_ON_START",
 	"JWT_SECRET", "ACCESS_TOKEN_TTL", "REFRESH_TOKEN_TTL", "COOKIE_SECURE",
+	"TRUSTED_PROXIES",
 }
 
 func setRequired(t *testing.T) {
@@ -53,7 +54,7 @@ func TestLoadFromEnv(t *testing.T) {
 	t.Setenv("ACCESS_TOKEN_TTL", "1h")
 	t.Setenv("REFRESH_TOKEN_TTL", "24h")
 	t.Setenv("COOKIE_SECURE", "false")
-	t.Setenv("TRUSTED_PROXIES", " 10.0.0.1, ::ffff:127.0.0.1 ,172.16.5.0/12,")
+	t.Setenv("TRUSTED_PROXIES", " 10.0.0.1, ::ffff:127.0.0.1 ,172.16.5.0/12,::ffff:192.168.0.0/112")
 
 	cfg, err := Load()
 	require.NoError(t, err)
@@ -71,6 +72,7 @@ func TestLoadFromEnv(t *testing.T) {
 			netip.MustParsePrefix("10.0.0.1/32"),
 			netip.MustParsePrefix("127.0.0.1/32"),
 			netip.MustParsePrefix("172.16.0.0/12"),
+			netip.MustParsePrefix("192.168.0.0/16"),
 		},
 	}, cfg)
 }
@@ -89,6 +91,7 @@ func TestLoadInvalid(t *testing.T) {
 		{"negative refresh ttl", "REFRESH_TOKEN_TTL", "-1h"},
 		{"bad cookie flag", "COOKIE_SECURE", "yes please"},
 		{"bad trusted proxy", "TRUSTED_PROXIES", "127.0.0.1,localhost"},
+		{"too wide mapped proxy prefix", "TRUSTED_PROXIES", "::ffff:0:0/64"},
 	}
 
 	for _, tt := range tests {

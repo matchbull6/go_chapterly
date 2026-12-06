@@ -40,7 +40,7 @@ func TestRateLimiter(t *testing.T) {
 		assert.Equal(t, http.StatusTooManyRequests, call("203.0.113.7:5").Code, "rejected requests do not consume tokens")
 
 		time.Sleep(2 * time.Minute)
-		limiter.reserve(ClientIP(httptest.NewRequest(http.MethodGet, "/", nil)), time.Now())
+		limiter.reserve(ClientIP(httptest.NewRequest(http.MethodGet, "/", nil)))
 		limiter.mu.Lock()
 		defer limiter.mu.Unlock()
 		assert.Len(t, limiter.clients, 1, "idle clients with full buckets are swept")

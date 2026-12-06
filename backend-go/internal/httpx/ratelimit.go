@@ -33,7 +33,7 @@ func NewRateLimiter(every time.Duration, burst int) *RateLimiter {
 
 func (l *RateLimiter) Limit(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if wait := l.reserve(ClientIP(r), time.Now()); wait > 0 {
+		if wait := l.reserve(ClientIP(r)); wait > 0 {
 			w.Header().Set("Retry-After", strconv.Itoa(int(math.Ceil(wait.Seconds()))))
 			WriteError(w, r, apperr.New(apperr.RateLimited, "Too many requests"))
 			return
@@ -42,10 +42,11 @@ func (l *RateLimiter) Limit(next http.Handler) http.Handler {
 	})
 }
 
-func (l *RateLimiter) reserve(ip netip.Addr, now time.Time) time.Duration {
+func (l *RateLimiter) reserve(ip netip.Addr) time.Duration {
 	l.mu.Lock()
 	defer l.mu.Unlock()
 
+	now := time.Now()
 	l.sweep(now)
 	lim, ok := l.clients[ip]
 	if !ok {
