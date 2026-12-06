@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log/slog"
 	"math/rand/v2"
 	"net/netip"
 	"strings"
@@ -201,6 +202,17 @@ func (s *Service) newUserParams(p RegisterParams) (db.CreateUserParams, error) {
 	}
 	passwordHash := string(hash)
 	return db.CreateUserParams{DisplayName: displayName, Email: p.Email, PasswordHash: &passwordHash}, nil
+}
+
+func (s *Service) DeleteExpiredSessions(ctx context.Context) error {
+	n, err := s.q.DeleteExpiredSessions(ctx)
+	if err != nil {
+		return fmt.Errorf("delete expired sessions: %w", err)
+	}
+	if n > 0 {
+		slog.InfoContext(ctx, "expired sessions deleted", "count", n)
+	}
+	return nil
 }
 
 func (s *Service) createUser(ctx context.Context, tx pgx.Tx, params db.CreateUserParams) (db.User, error) {

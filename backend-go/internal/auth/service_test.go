@@ -306,6 +306,19 @@ func TestLogout(t *testing.T) {
 	assert.NoError(t, svc.Logout(ctx, ""), "no token")
 }
 
+func TestDeleteExpiredSessions(t *testing.T) {
+	ctx := context.Background()
+	svc, tx := newService(t)
+	expired := register(t, svc, "old@example.com")
+	alive := register(t, svc, "jane@example.com")
+	_, err := tx.Exec(ctx, "UPDATE sessions SET expires_at = now() - interval '1 minute' WHERE user_id = $1", expired.User.ID)
+	require.NoError(t, err)
+
+	require.NoError(t, svc.DeleteExpiredSessions(ctx))
+	assert.Equal(t, 0, countSessions(t, tx, expired.User.ID))
+	assert.Equal(t, 1, countSessions(t, tx, alive.User.ID))
+}
+
 func TestParseAccessTokenRejects(t *testing.T) {
 	svc, _ := newService(t)
 	sess := register(t, svc, "jane@example.com")

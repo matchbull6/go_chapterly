@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"sync"
 	"syscall"
 	"time"
 
@@ -20,11 +21,13 @@ import (
 	"github.com/matchbull6/go_chapterly/backend-go/internal/httpx"
 	"github.com/matchbull6/go_chapterly/backend-go/internal/postgres"
 	"github.com/matchbull6/go_chapterly/backend-go/internal/users"
+	"github.com/matchbull6/go_chapterly/backend-go/internal/worker"
 )
 
 const (
-	writeTimeout    = 15 * time.Second
-	shutdownTimeout = 20 * time.Second
+	writeTimeout           = 15 * time.Second
+	shutdownTimeout        = 20 * time.Second
+	sessionCleanupInterval = time.Hour
 )
 
 func main() {
@@ -76,6 +79,14 @@ func run() error {
 		RefreshPath: apiPrefix + "/auth",
 	})
 	usersH := users.NewHandler(db.New(pool))
+
+	workerCtx, cancelWorkers := context.WithCancel(ctx)
+	var workers sync.WaitGroup
+	defer workers.Wait()
+	defer cancelWorkers()
+	workers.Go(func() {
+		worker.Every(workerCtx, "delete expired sessions", sessionCleanupInterval, authSvc.DeleteExpiredSessions)
+	})
 
 	srv := &http.Server{
 		Handler:           routes(pool, authSvc, authH, usersH),

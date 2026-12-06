@@ -10,3 +10,7 @@ RETURNING user_id, expires_at;
 -- name: DeleteUserSessions :exec
 DELETE FROM sessions
 WHERE user_id = $1;
+
+-- name: DeleteExpiredSessions :execrows
+DELETE FROM sessions
+WHERE expires_at <= now();
