@@ -31,13 +31,13 @@ func (s *Service) newAccessToken(user db.User, now time.Time) (string, time.Time
 	return token, expiresAt, nil
 }
 
-func (s *Service) ParseAccessToken(token string) (*Claims, error) {
-	claims := &Claims{}
-	_, err := jwt.ParseWithClaims(token, claims, func(*jwt.Token) (any, error) {
+func (s *Service) ParseAccessToken(token string) (Claims, error) {
+	var claims Claims
+	_, err := jwt.ParseWithClaims(token, &claims, func(*jwt.Token) (any, error) {
 		return s.cfg.JWTSecret, nil
 	}, jwt.WithValidMethods([]string{jwt.SigningMethodHS256.Alg()}), jwt.WithExpirationRequired())
 	if err != nil {
-		return nil, err
+		return Claims{}, err
 	}
 	return claims, nil
 }
