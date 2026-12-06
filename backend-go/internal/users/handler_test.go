@@ -10,6 +10,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"github.com/matchbull6/go_chapterly/backend-go/internal/apitest"
 	"github.com/matchbull6/go_chapterly/backend-go/internal/db"
 	"github.com/matchbull6/go_chapterly/backend-go/internal/httpx"
 	"github.com/matchbull6/go_chapterly/backend-go/internal/identity"
@@ -36,6 +37,7 @@ func TestMe(t *testing.T) {
 		}
 		rec := httptest.NewRecorder()
 		mux.ServeHTTP(rec, req)
+		apitest.Check(t, req, rec)
 		return rec
 	}
 

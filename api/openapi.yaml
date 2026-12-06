@@ -1,0 +1,358 @@
+openapi: 3.0.3
+info:
+  title: Chapterly API
+  version: 0.1.0
+  description: |
+    Book publishing and reading platform.
+
+    Authentication uses two httpOnly cookies set by register, login and refresh:
+    `access_token` (JWT, 15 minutes, Path=/) and `refresh_token` (30 days, Path=/api/v1/auth).
+    For curl and tests the access token is also accepted as `Authorization: Bearer <token>`.
+  license:
+    name: MIT
+    url: https://opensource.org/licenses/MIT
+servers:
+  - url: /api/v1
+
+tags:
+  - name: auth
+    description: Registration, login and sessions
+  - name: users
+    description: Current user
+
+paths:
+  /auth/register:
+    post:
+      operationId: register
+      summary: Register and log in
+      tags: [auth]
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RegisterRequest"
+      responses:
+        "201":
+          description: User created, auth cookies set
+          headers:
+            Set-Cookie:
+              $ref: "#/components/headers/AuthCookies"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AuthResponse"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "415":
+          $ref: "#/components/responses/UnsupportedMediaType"
+        "422":
+          $ref: "#/components/responses/ValidationError"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+        "500":
+          $ref: "#/components/responses/InternalError"
+
+  /auth/login:
+    post:
+      operationId: login
+      summary: Log in by email or username
+      tags: [auth]
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LoginRequest"
+      responses:
+        "200":
+          description: Logged in, auth cookies set
+          headers:
+            Set-Cookie:
+              $ref: "#/components/headers/AuthCookies"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AuthResponse"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "415":
+          $ref: "#/components/responses/UnsupportedMediaType"
+        "422":
+          $ref: "#/components/responses/ValidationError"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+        "500":
+          $ref: "#/components/responses/InternalError"
+
+  /auth/refresh:
+    post:
+      operationId: refresh
+      summary: Rotate the refresh token and issue a new access token
+      description: |
+        Exchanges the `refresh_token` cookie for a new pair of tokens; the old refresh token stops working.
+        On 401 and 403 both auth cookies are cleared.
+      tags: [auth]
+      security:
+        - refreshCookie: []
+      responses:
+        "200":
+          description: Tokens rotated, new auth cookies set
+          headers:
+            Set-Cookie:
+              $ref: "#/components/headers/AuthCookies"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RefreshResponse"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "500":
+          $ref: "#/components/responses/InternalError"
+
+  /auth/logout:
+    post:
+      operationId: logout
+      summary: Log out of the current session
+      description: Deletes the session of the `refresh_token` cookie and clears both auth cookies. Always succeeds.
+      tags: [auth]
+      security:
+        - refreshCookie: []
+        - {}
+      responses:
+        "204":
+          description: Logged out, auth cookies cleared
+          headers:
+            Set-Cookie:
+              $ref: "#/components/headers/AuthCookies"
+        "500":
+          $ref: "#/components/responses/InternalError"
+
+  /users/me:
+    get:
+      operationId: getMe
+      summary: Current user
+      tags: [users]
+      responses:
+        "200":
+          description: Current user
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/User"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "500":
+          $ref: "#/components/responses/InternalError"
+
+security:
+  - accessCookie: []
+  - bearerAuth: []
+
+components:
+  securitySchemes:
+    accessCookie:
+      type: apiKey
+      in: cookie
+      name: access_token
+    refreshCookie:
+      type: apiKey
+      in: cookie
+      name: refresh_token
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+
+  headers:
+    AuthCookies:
+      description: "`access_token` and `refresh_token` cookies (HttpOnly, SameSite=Lax)"
+      schema:
+        type: string
+    RetryAfter:
+      description: Seconds to wait before retrying
+      schema:
+        type: integer
+        minimum: 1
+
+  schemas:
+    RegisterRequest:
+      type: object
+      additionalProperties: false
+      required: [display_name, email, password]
+      properties:
+        display_name:
+          type: string
+          minLength: 1
+          maxLength: 100
+          example: Jane Doe
+        email:
+          type: string
+          format: email
+          maxLength: 254
+          example: jane@example.com
+        password:
+          type: string
+          minLength: 8
+          description: At least 8 characters and at most 72 bytes
+          example: secret123
+
+    LoginRequest:
+      type: object
+      additionalProperties: false
+      required: [login, password]
+      properties:
+        login:
+          type: string
+          minLength: 1
+          maxLength: 254
+          description: Email or username
+          example: jane@example.com
+        password:
+          type: string
+          minLength: 1
+          example: secret123
+
+    AuthResponse:
+      type: object
+      additionalProperties: false
+      required: [user]
+      properties:
+        user:
+          $ref: "#/components/schemas/User"
+
+    RefreshResponse:
+      type: object
+      additionalProperties: false
+      required: [access_expires_at]
+      properties:
+        access_expires_at:
+          type: string
+          format: date-time
+          example: "2026-12-05T10:15:00Z"
+
+    User:
+      type: object
+      additionalProperties: false
+      required: [id, username, display_name, email, avatar, bio, role, created_at]
+      properties:
+        id:
+          type: string
+          format: uuid
+        username:
+          type: string
+          example: id123456789
+        display_name:
+          type: string
+          example: Jane Doe
+        email:
+          type: string
+          format: email
+        avatar:
+          type: string
+          nullable: true
+        bio:
+          type: string
+        role:
+          $ref: "#/components/schemas/Role"
+        created_at:
+          type: string
+          format: date-time
+
+    Role:
+      type: string
+      enum: [user, moderator, admin]
+
+    Error:
+      type: object
+      additionalProperties: false
+      required: [code, message]
+      properties:
+        code:
+          $ref: "#/components/schemas/ErrorCode"
+        message:
+          type: string
+        fields:
+          type: object
+          description: Per-field messages, only for VALIDATION_ERROR
+          additionalProperties:
+            type: string
+
+    ErrorCode:
+      type: string
+      enum:
+        - BAD_REQUEST
+        - UNSUPPORTED_MEDIA_TYPE
+        - VALIDATION_ERROR
+        - UNAUTHORIZED
+        - INVALID_CREDENTIALS
+        - FORBIDDEN
+        - USER_BANNED
+        - PURCHASE_REQUIRED
+        - NOT_FOUND
+        - CONFLICT
+        - RATE_LIMITED
+        - INTERNAL_ERROR
+
+  responses:
+    BadRequest:
+      description: Malformed JSON or unknown field
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+    Unauthorized:
+      description: Not authenticated, invalid credentials or invalid session
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+    Forbidden:
+      description: User is banned
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+    Conflict:
+      description: Email is taken
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+    UnsupportedMediaType:
+      description: Content-Type is not application/json
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+    ValidationError:
+      description: Request body failed validation
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+    RateLimited:
+      description: Too many requests
+      headers:
+        Retry-After:
+          $ref: "#/components/headers/RetryAfter"
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+    InternalError:
+      description: Unexpected server error
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"

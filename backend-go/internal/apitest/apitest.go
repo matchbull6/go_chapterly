@@ -1,0 +1,69 @@
+package apitest
+
+import (
+	"bytes"
+	"context"
+	"io"
+	"net/http"
+	"net/http/httptest"
+	"path/filepath"
+	"runtime"
+	"sync"
+	"testing"
+
+	"github.com/getkin/kin-openapi/openapi3"
+	"github.com/getkin/kin-openapi/openapi3filter"
+	"github.com/getkin/kin-openapi/routers"
+	"github.com/getkin/kin-openapi/routers/gorillamux"
+)
+
+const basePath = "/api/v1"
+
+var loadRouter = sync.OnceValues(func() (routers.Router, error) {
+	_, file, _, _ := runtime.Caller(0)
+	path := filepath.Join(filepath.Dir(file), "..", "..", "..", "api", "openapi.yaml")
+
+	doc, err := openapi3.NewLoader().LoadFromFile(path)
+	if err != nil {
+		return nil, err
+	}
+	if err := doc.Validate(context.Background()); err != nil {
+		return nil, err
+	}
+	return gorillamux.NewRouter(doc)
+})
+
+func Check(t *testing.T, req *http.Request, rec *httptest.ResponseRecorder) {
+	t.Helper()
+
+	router, err := loadRouter()
+	if err != nil {
+		t.Fatalf("load openapi.yaml: %v", err)
+	}
+
+	specReq := req.Clone(context.Background())
+	specReq.URL.Path = basePath + req.URL.Path
+	specReq.URL.Host = "localhost"
+	route, params, err := router.FindRoute(specReq)
+	if err != nil {
+		t.Fatalf("%s %s is not described in openapi.yaml: %v", req.Method, req.URL.Path, err)
+	}
+
+	in := &openapi3filter.ResponseValidationInput{
+		RequestValidationInput: &openapi3filter.RequestValidationInput{
+			Request:    specReq,
+			PathParams: params,
+			Route:      route,
+		},
+		Status: rec.Code,
+		Header: rec.Header(),
+		Body:   io.NopCloser(bytes.NewReader(rec.Body.Bytes())),
+		Options: &openapi3filter.Options{
+			IncludeResponseStatus: true,
+			MultiError:            true,
+		},
+	}
+	if err := openapi3filter.ValidateResponse(context.Background(), in); err != nil {
+		t.Errorf("%s %s -> %d does not match openapi.yaml:\n%v\nbody: %s", req.Method, req.URL.Path, rec.Code, err, rec.Body.String())
+	}
+}
