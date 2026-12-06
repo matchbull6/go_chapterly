@@ -4,8 +4,10 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"net/netip"
 	"os"
 	"strconv"
+	"strings"
 	"time"
 )
 
@@ -28,6 +30,7 @@ type Config struct {
 	AccessTokenTTL  time.Duration
 	RefreshTokenTTL time.Duration
 	CookieSecure    bool
+	TrustedProxies  []netip.Prefix
 }
 
 func Load() (Config, error) {
@@ -67,6 +70,9 @@ func Load() (Config, error) {
 	if cfg.RefreshTokenTTL, err = parseDuration("REFRESH_TOKEN_TTL", "720h"); err != nil {
 		return Config{}, err
 	}
+	if cfg.TrustedProxies, err = parsePrefixes("TRUSTED_PROXIES"); err != nil {
+		return Config{}, err
+	}
 
 	return cfg, nil
 }
@@ -95,4 +101,25 @@ func parseDuration(key, fallback string) (time.Duration, error) {
 		return 0, fmt.Errorf("%s must be positive", key)
 	}
 	return v, nil
+}
+
+func parsePrefixes(key string) ([]netip.Prefix, error) {
+	var prefixes []netip.Prefix
+	for v := range strings.SplitSeq(os.Getenv(key), ",") {
+		v = strings.TrimSpace(v)
+		if v == "" {
+			continue
+		}
+		if addr, err := netip.ParseAddr(v); err == nil {
+			addr = addr.Unmap()
+			prefixes = append(prefixes, netip.PrefixFrom(addr, addr.BitLen()))
+			continue
+		}
+		prefix, err := netip.ParsePrefix(v)
+		if err != nil {
+			return nil, fmt.Errorf("%s: %q is not an IP or CIDR", key, v)
+		}
+		prefixes = append(prefixes, prefix.Masked())
+	}
+	return prefixes, nil
 }

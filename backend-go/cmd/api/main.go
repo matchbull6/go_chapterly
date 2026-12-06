@@ -89,7 +89,7 @@ func run() error {
 	})
 
 	srv := &http.Server{
-		Handler:           routes(pool, authSvc, authH, usersH),
+		Handler:           routes(cfg, pool, authSvc, authH, usersH),
 		ReadHeaderTimeout: 5 * time.Second,
 		ReadTimeout:       15 * time.Second,
 		WriteTimeout:      writeTimeout,

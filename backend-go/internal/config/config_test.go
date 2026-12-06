@@ -2,6 +2,7 @@ package config
 
 import (
 	"log/slog"
+	"net/netip"
 	"testing"
 	"time"
 
@@ -52,6 +53,7 @@ func TestLoadFromEnv(t *testing.T) {
 	t.Setenv("ACCESS_TOKEN_TTL", "1h")
 	t.Setenv("REFRESH_TOKEN_TTL", "24h")
 	t.Setenv("COOKIE_SECURE", "false")
+	t.Setenv("TRUSTED_PROXIES", " 10.0.0.1, ::ffff:127.0.0.1 ,172.16.5.0/12,")
 
 	cfg, err := Load()
 	require.NoError(t, err)
@@ -65,6 +67,11 @@ func TestLoadFromEnv(t *testing.T) {
 		AccessTokenTTL:  time.Hour,
 		RefreshTokenTTL: 24 * time.Hour,
 		CookieSecure:    false,
+		TrustedProxies: []netip.Prefix{
+			netip.MustParsePrefix("10.0.0.1/32"),
+			netip.MustParsePrefix("127.0.0.1/32"),
+			netip.MustParsePrefix("172.16.0.0/12"),
+		},
 	}, cfg)
 }
 
@@ -81,6 +88,7 @@ func TestLoadInvalid(t *testing.T) {
 		{"bad access ttl", "ACCESS_TOKEN_TTL", "15"},
 		{"negative refresh ttl", "REFRESH_TOKEN_TTL", "-1h"},
 		{"bad cookie flag", "COOKIE_SECURE", "yes please"},
+		{"bad trusted proxy", "TRUSTED_PROXIES", "127.0.0.1,localhost"},
 	}
 
 	for _, tt := range tests {
