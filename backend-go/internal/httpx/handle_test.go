@@ -98,7 +98,7 @@ func TestHandle(t *testing.T) {
 			body:     `{"email":"nope","password":"123"}`,
 			fn:       ok,
 			wantCode: http.StatusUnprocessableEntity,
-			wantBody: `{"code":"VALIDATION_ERROR","message":"Validation failed","fields":{"email":"must be a valid email","password":"must be at least 8 characters"}}`,
+			wantBody: `{"code":"VALIDATION_ERROR","message":"Validation failed","fields":{"email":{"code":"invalid_email"},"password":{"code":"too_short","params":{"min":8}}}}`,
 		},
 		{
 			name: "app error",

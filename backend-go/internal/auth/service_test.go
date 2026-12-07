@@ -3,6 +3,7 @@ package auth_test
 import (
 	"context"
 	"crypto/sha256"
+	"encoding/json"
 	"errors"
 	"net/netip"
 	"regexp"
@@ -119,17 +120,17 @@ func TestRegisterInvalid(t *testing.T) {
 	tests := []struct {
 		name   string
 		params auth.RegisterParams
-		field  string
+		want   string
 	}{
 		{
 			name:   "blank display name",
 			params: auth.RegisterParams{DisplayName: "   ", Email: "a@example.com", Password: "secret123"},
-			field:  "display_name",
+			want:   `{"display_name":{"code":"required"}}`,
 		},
 		{
 			name:   "password longer than 72 bytes",
 			params: auth.RegisterParams{DisplayName: "A", Email: "a@example.com", Password: strings.Repeat("я", 37)},
-			field:  "password",
+			want:   `{"password":{"code":"too_long_bytes","params":{"max":72}}}`,
 		},
 	}
 
@@ -139,7 +140,9 @@ func TestRegisterInvalid(t *testing.T) {
 			_, err := svc.Register(context.Background(), tt.params, testClient)
 			appErr := appError(t, err)
 			assert.Equal(t, apperr.Validation, appErr.Code)
-			assert.Contains(t, appErr.Fields, tt.field)
+			got, err := json.Marshal(appErr.Fields)
+			require.NoError(t, err)
+			assert.JSONEq(t, tt.want, string(got))
 		})
 	}
 }

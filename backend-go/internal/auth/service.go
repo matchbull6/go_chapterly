@@ -190,10 +190,10 @@ func (s *Service) Logout(ctx context.Context, refreshToken string) error {
 func (s *Service) newUserParams(p RegisterParams) (db.CreateUserParams, error) {
 	displayName := strings.TrimSpace(p.DisplayName)
 	if displayName == "" {
-		return db.CreateUserParams{}, apperr.Invalid("display_name", "is required")
+		return db.CreateUserParams{}, apperr.Invalid("display_name", apperr.FieldRequired())
 	}
 	if len(p.Password) > maxPasswordBytes {
-		return db.CreateUserParams{}, apperr.Invalid("password", fmt.Sprintf("must be at most %d bytes", maxPasswordBytes))
+		return db.CreateUserParams{}, apperr.Invalid("password", apperr.FieldTooLongBytes(maxPasswordBytes))
 	}
 
 	hash, err := bcrypt.GenerateFromPassword([]byte(p.Password), s.cfg.PasswordCost)
