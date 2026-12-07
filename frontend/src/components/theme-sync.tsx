@@ -2,19 +2,18 @@
 
 import { useLayoutEffect } from "react";
 
-import { useTheme } from "@/hooks/use-theme";
+import { getTheme, useTheme } from "@/hooks/use-theme";
 import { applyTheme, systemDarkQuery } from "@/lib/theme";
 
 export function ThemeSync() {
   const { theme } = useTheme();
 
   useLayoutEffect(() => {
-    applyTheme(theme);
-    if (theme !== "system") return;
+    const sync = () => applyTheme(getTheme());
+    sync();
     const query = systemDarkQuery();
-    const onChange = () => applyTheme("system");
-    query.addEventListener("change", onChange);
-    return () => query.removeEventListener("change", onChange);
+    query.addEventListener("change", sync);
+    return () => query.removeEventListener("change", sync);
   }, [theme]);
 
   return null;

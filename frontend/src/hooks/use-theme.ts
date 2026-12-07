@@ -11,6 +11,13 @@ import {
 
 const listeners = new Set<() => void>();
 
+let current: Theme | null = null;
+
+export function getTheme(): Theme {
+  current ??= readTheme();
+  return current;
+}
+
 function notify() {
   listeners.forEach((listener) => listener());
 }
@@ -18,7 +25,9 @@ function notify() {
 function subscribe(listener: () => void) {
   listeners.add(listener);
   const onStorage = (event: StorageEvent) => {
-    if (event.key === themeStorageKey) listener();
+    if (event.key !== themeStorageKey) return;
+    current = readTheme();
+    listener();
   };
   window.addEventListener("storage", onStorage);
   return () => {
@@ -41,6 +50,7 @@ function withoutTransitions(fn: () => void) {
 }
 
 export function setTheme(theme: Theme) {
+  current = theme;
   try {
     localStorage.setItem(themeStorageKey, theme);
   } catch {}
@@ -49,6 +59,6 @@ export function setTheme(theme: Theme) {
 }
 
 export function useTheme() {
-  const theme = useSyncExternalStore(subscribe, readTheme, getServerSnapshot);
+  const theme = useSyncExternalStore(subscribe, getTheme, getServerSnapshot);
   return { theme, setTheme };
 }
