@@ -120,16 +120,19 @@ func TestRegisterInvalid(t *testing.T) {
 		name   string
 		params auth.RegisterParams
 		field  string
+		want   apperr.FieldError
 	}{
 		{
 			name:   "blank display name",
 			params: auth.RegisterParams{DisplayName: "   ", Email: "a@example.com", Password: "secret123"},
 			field:  "display_name",
+			want:   apperr.FieldRequired(),
 		},
 		{
 			name:   "password longer than 72 bytes",
 			params: auth.RegisterParams{DisplayName: "A", Email: "a@example.com", Password: strings.Repeat("я", 37)},
 			field:  "password",
+			want:   apperr.FieldTooLongBytes(72),
 		},
 	}
 
@@ -139,7 +142,7 @@ func TestRegisterInvalid(t *testing.T) {
 			_, err := svc.Register(context.Background(), tt.params, testClient)
 			appErr := appError(t, err)
 			assert.Equal(t, apperr.Validation, appErr.Code)
-			assert.Contains(t, appErr.Fields, tt.field)
+			assert.Equal(t, map[string]apperr.FieldError{tt.field: tt.want}, appErr.Fields)
 		})
 	}
 }

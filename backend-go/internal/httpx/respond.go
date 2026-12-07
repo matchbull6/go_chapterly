@@ -10,9 +10,9 @@ import (
 )
 
 type errorBody struct {
-	Code    apperr.Code       `json:"code"`
-	Message string            `json:"message"`
-	Fields  map[string]string `json:"fields,omitempty"`
+	Code    apperr.Code                  `json:"code"`
+	Message string                       `json:"message"`
+	Fields  map[string]apperr.FieldError `json:"fields,omitempty"`
 }
 
 var statusByCode = map[apperr.Code]int{

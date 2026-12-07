@@ -155,11 +155,35 @@ export interface components {
         Role: "user" | "moderator" | "admin";
         Error: {
             code: components["schemas"]["ErrorCode"];
+            /** @description English text for logs and debugging; clients show a translation of `code` */
             message: string;
-            /** @description Per-field messages, only for VALIDATION_ERROR */
+            /**
+             * @description Only for VALIDATION_ERROR. Keys are request field names, one error per field.
+             *     Clients translate `code` and substitute `params`.
+             */
             fields?: {
-                [key: string]: string;
+                [key: string]: components["schemas"]["FieldError"];
             };
+        };
+        FieldError: {
+            code: components["schemas"]["FieldErrorCode"];
+            params?: components["schemas"]["FieldErrorParams"];
+        };
+        /**
+         * @description - `required`: missing or blank
+         *     - `invalid_email`: not a valid email address
+         *     - `too_short` / `too_long`: string length in characters is below `params.min` / above `params.max`
+         *     - `too_long_bytes`: UTF-8 size in bytes is above `params.max`
+         *     - `too_small` / `too_large`: number is below `params.min` / above `params.max`
+         *     - `not_allowed`: value is not one of `params.allowed`
+         *     - `invalid`: any other rule
+         * @enum {string}
+         */
+        FieldErrorCode: "required" | "invalid_email" | "too_short" | "too_long" | "too_long_bytes" | "too_small" | "too_large" | "not_allowed" | "invalid";
+        FieldErrorParams: {
+            min?: number;
+            max?: number;
+            allowed?: string[];
         };
         /** @enum {string} */
         ErrorCode: "BAD_REQUEST" | "UNSUPPORTED_MEDIA_TYPE" | "VALIDATION_ERROR" | "UNAUTHORIZED" | "INVALID_CREDENTIALS" | "FORBIDDEN" | "USER_BANNED" | "PURCHASE_REQUIRED" | "NOT_FOUND" | "CONFLICT" | "RATE_LIMITED" | "INTERNAL_ERROR";

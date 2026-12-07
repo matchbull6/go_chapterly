@@ -72,9 +72,9 @@ func TestRegisterHandlerValidation(t *testing.T) {
 		"code": "VALIDATION_ERROR",
 		"message": "Validation failed",
 		"fields": {
-			"display_name": "is required",
-			"email": "must be a valid email",
-			"password": "must be at least 8 characters"
+			"display_name": {"code": "required"},
+			"email": {"code": "invalid_email"},
+			"password": {"code": "too_short", "params": {"min": 8}}
 		}
 	}`, rec.Body.String())
 }

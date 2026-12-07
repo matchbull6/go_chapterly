@@ -7,6 +7,7 @@ import (
 	"mime"
 	"net/http"
 	"reflect"
+	"strconv"
 	"strings"
 
 	"github.com/go-playground/validator/v10"
@@ -59,9 +60,9 @@ func Validate(v any) error {
 		return err
 	}
 
-	fields := make(map[string]string, len(verrs))
+	fields := make(map[string]apperr.FieldError, len(verrs))
 	for _, fe := range verrs {
-		fields[fe.Field()] = fieldMessage(fe)
+		fields[fe.Field()] = fieldError(fe)
 	}
 	return &apperr.Error{Code: apperr.Validation, Message: "Validation failed", Fields: fields}
 }
@@ -83,24 +84,42 @@ func decodeError(err error) error {
 	}
 }
 
-func fieldMessage(fe validator.FieldError) string {
-	unit := ""
-	if fe.Kind() == reflect.String {
-		unit = " characters"
-	}
-
+func fieldError(fe validator.FieldError) apperr.FieldError {
 	switch fe.Tag() {
 	case "required":
-		return "is required"
+		return apperr.FieldRequired()
 	case "email":
-		return "must be a valid email"
-	case "min":
-		return "must be at least " + fe.Param() + unit
-	case "max":
-		return "must be at most " + fe.Param() + unit
+		return apperr.FieldInvalidEmail()
 	case "oneof":
-		return "must be one of: " + fe.Param()
+		return apperr.FieldNotAllowed(strings.Fields(fe.Param()))
+	case "min", "max":
+		n, err := strconv.Atoi(fe.Param())
+		if err != nil {
+			return apperr.FieldInvalid()
+		}
+		numeric := isNumber(fe.Kind())
+		switch {
+		case fe.Tag() == "min" && numeric:
+			return apperr.FieldTooSmall(n)
+		case fe.Tag() == "min":
+			return apperr.FieldTooShort(n)
+		case numeric:
+			return apperr.FieldTooLarge(n)
+		default:
+			return apperr.FieldTooLong(n)
+		}
 	default:
-		return "is invalid"
+		return apperr.FieldInvalid()
+	}
+}
+
+func isNumber(k reflect.Kind) bool {
+	switch k {
+	case reflect.Int, reflect.Int8, reflect.Int16, reflect.Int32, reflect.Int64,
+		reflect.Uint, reflect.Uint8, reflect.Uint16, reflect.Uint32, reflect.Uint64,
+		reflect.Float32, reflect.Float64:
+		return true
+	default:
+		return false
 	}
 }
