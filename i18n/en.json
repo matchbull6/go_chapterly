@@ -13,5 +13,58 @@
   },
   "LocaleSwitcher": {
     "label": "Language"
+  },
+  "SiteHeader": {
+    "login": "Log in"
+  },
+  "Auth": {
+    "login": {
+      "title": "Log in",
+      "description": "Welcome back to Chapterly",
+      "login": "Email or username",
+      "password": "Password",
+      "submit": "Log in",
+      "switchPrompt": "No account yet?",
+      "switchLink": "Sign up"
+    },
+    "register": {
+      "title": "Sign up",
+      "description": "Create an account to write and read books",
+      "displayName": "Name",
+      "email": "Email",
+      "password": "Password",
+      "submit": "Create account",
+      "switchPrompt": "Already have an account?",
+      "switchLink": "Log in"
+    }
+  },
+  "Errors": {
+    "fields": {
+      "required": "Required",
+      "invalid_email": "Enter a valid email address",
+      "too_short": "{min, plural, one {At least # character} other {At least # characters}}",
+      "too_long": "{max, plural, one {At most # character} other {At most # characters}}",
+      "too_small": "Must be at least {min}",
+      "too_large": "Must be at most {max}",
+      "not_allowed": "Must be one of: {allowed}",
+      "invalid": "Invalid value"
+    },
+    "api": {
+      "BAD_REQUEST": "The request could not be processed",
+      "UNSUPPORTED_MEDIA_TYPE": "The request could not be processed",
+      "VALIDATION_ERROR": "Check the form for errors",
+      "UNAUTHORIZED": "Please log in again",
+      "INVALID_CREDENTIALS": "Invalid login or password",
+      "FORBIDDEN": "You don't have access to this",
+      "USER_BANNED": "This account has been banned",
+      "PURCHASE_REQUIRED": "This content requires a purchase",
+      "NOT_FOUND": "Not found",
+      "CONFLICT": "An account with this email already exists",
+      "RATE_LIMITED": "Too many attempts. Try again later",
+      "INTERNAL_ERROR": "Something went wrong. Try again later"
+    },
+    "retryAfter": "Too many attempts. Try again in {seconds, plural, one {# second} other {# seconds}}",
+    "network": "Could not reach the server. Check your connection and try again",
+    "unexpected": "Something went wrong. Try again later"
   }
 }

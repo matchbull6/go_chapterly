@@ -30,7 +30,7 @@ export function generateStaticParams() {
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getTranslations("Metadata");
   return {
-    title: "Chapterly",
+    title: { default: "Chapterly", template: "%s · Chapterly" },
     description: t("description"),
   };
 }
