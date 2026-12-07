@@ -25,6 +25,7 @@ jobs:
             frontend:
               - "frontend/**"
               - "api/**"
+              - "i18n/**"
               - ".github/workflows/frontend.yml"
 
   frontend-check:
