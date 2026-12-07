@@ -68,10 +68,10 @@ func run() error {
 	}
 
 	authSvc, err := auth.NewService(pool, auth.Config{
-		JWTSecret:    []byte(cfg.JWTSecret),
-		AccessTTL:    cfg.AccessTokenTTL,
-		RefreshTTL:   cfg.RefreshTokenTTL,
-		PasswordCost: auth.PasswordCost,
+		JWTSecret:  []byte(cfg.JWTSecret),
+		AccessTTL:  cfg.AccessTokenTTL,
+		RefreshTTL: cfg.RefreshTokenTTL,
+		Password:   auth.DefaultPasswordParams,
 	})
 	if err != nil {
 		return err

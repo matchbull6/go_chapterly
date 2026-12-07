@@ -15,7 +15,6 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
-	"golang.org/x/crypto/bcrypt"
 
 	"github.com/matchbull6/go_chapterly/backend-go/internal/apperr"
 	"github.com/matchbull6/go_chapterly/backend-go/internal/auth"
@@ -24,10 +23,10 @@ import (
 )
 
 var testConfig = auth.Config{
-	JWTSecret:    []byte("test-secret-test-secret-test-secret"),
-	AccessTTL:    15 * time.Minute,
-	RefreshTTL:   720 * time.Hour,
-	PasswordCost: bcrypt.MinCost,
+	JWTSecret:  []byte("test-secret-test-secret-test-secret"),
+	AccessTTL:  15 * time.Minute,
+	RefreshTTL: 720 * time.Hour,
+	Password:   auth.PasswordParams{Memory: 64, Time: 1, Threads: 1},
 }
 
 var testClient = func() auth.Client {
@@ -70,7 +69,7 @@ func TestRegister(t *testing.T) {
 	assert.Equal(t, "jane@example.com", user.Email)
 	assert.Equal(t, "user", user.Role)
 	require.NotNil(t, user.PasswordHash)
-	assert.NoError(t, bcrypt.CompareHashAndPassword([]byte(*user.PasswordHash), []byte("secret123")))
+	assert.Regexp(t, `^\$argon2id\$v=19\$m=64,t=1,p=1\$[A-Za-z0-9+/]{22}\$[A-Za-z0-9+/]{43}$`, *user.PasswordHash)
 
 	assertSession(t, svc, tx, sess)
 }
@@ -127,11 +126,6 @@ func TestRegisterInvalid(t *testing.T) {
 			params: auth.RegisterParams{DisplayName: "   ", Email: "a@example.com", Password: "secret123"},
 			want:   `{"display_name":{"code":"required"}}`,
 		},
-		{
-			name:   "password longer than 72 bytes",
-			params: auth.RegisterParams{DisplayName: "A", Email: "a@example.com", Password: strings.Repeat("я", 37)},
-			want:   `{"password":{"code":"too_long_bytes","params":{"max":72}}}`,
-		},
 	}
 
 	for _, tt := range tests {
@@ -162,6 +156,24 @@ func TestLogin(t *testing.T) {
 	user, err := db.New(tx).GetUserByID(ctx, registered.User.ID)
 	require.NoError(t, err)
 	assert.NotNil(t, user.LastLoginAt)
+}
+
+func TestLoginUnicodePassword(t *testing.T) {
+	ctx := context.Background()
+	svc, _ := newService(t)
+	composed := strings.Repeat("й👨‍👩‍👧", 18) + "пароль"
+	decomposed := strings.ReplaceAll(composed, "й", "й")
+	require.NotEqual(t, composed, decomposed)
+
+	registered, err := svc.Register(ctx, auth.RegisterParams{DisplayName: "Jane", Email: "jane@example.com", Password: composed}, testClient)
+	require.NoError(t, err)
+
+	sess, err := svc.Login(ctx, auth.LoginParams{Login: "jane@example.com", Password: decomposed}, testClient)
+	require.NoError(t, err)
+	assert.Equal(t, registered.User.ID, sess.User.ID)
+
+	_, err = svc.Login(ctx, auth.LoginParams{Login: "jane@example.com", Password: composed + "!"}, testClient)
+	assert.Equal(t, apperr.InvalidCredentials, appError(t, err).Code)
 }
 
 func TestLoginFailures(t *testing.T) {

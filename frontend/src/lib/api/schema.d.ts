@@ -112,7 +112,7 @@ export interface components {
              */
             email: string;
             /**
-             * @description At least 8 characters and at most 72 bytes
+             * @description 8 to 128 characters, any Unicode; compared after NFC normalization
              * @example secret123
              */
             password: string;
@@ -173,13 +173,12 @@ export interface components {
          * @description - `required`: missing or blank
          *     - `invalid_email`: not a valid email address
          *     - `too_short` / `too_long`: length is below `params.min` / above `params.max`; for strings in characters, for arrays in items
-         *     - `too_long_bytes`: UTF-8 size in bytes is above `params.max`
          *     - `too_small` / `too_large`: number is below `params.min` / above `params.max`
          *     - `not_allowed`: value is not one of `params.allowed`
          *     - `invalid`: any other rule
          * @enum {string}
          */
-        FieldErrorCode: "required" | "invalid_email" | "too_short" | "too_long" | "too_long_bytes" | "too_small" | "too_large" | "not_allowed" | "invalid";
+        FieldErrorCode: "required" | "invalid_email" | "too_short" | "too_long" | "too_small" | "too_large" | "not_allowed" | "invalid";
         FieldErrorParams: {
             min?: number;
             max?: number;
