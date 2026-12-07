@@ -13,6 +13,8 @@ reviews:
     - "!backend-go/go.sum"
     - "!frontend/pnpm-lock.yaml"
     - "!frontend/src/lib/api/schema.d.ts"
+    - "!api/openapi.yaml"
+    - "!api/pnpm-lock.yaml"
   path_instructions:
     - path: "backend-go/**/*.go"
       instructions: |
@@ -22,10 +24,11 @@ reviews:
         HTTP handlers use httpx.Handle / httpx.HandleW; errors returned to clients must be *apperr.Error, anything else becomes 500.
         Tests use a real Postgres via internal/testdb (transaction rolled back after each test); do not suggest mocking the database.
         Focus on correctness, security (auth, cookies, tokens, SQL) and concurrency.
-    - path: "api/openapi.yaml"
+    - path: "api/**/*.tsp"
       instructions: |
-        OpenAPI 3.0 contract shared by the Go backend and the Next.js frontend.
-        Go handler tests validate every response against it via internal/apitest, so check that changes match the Go structs and status codes.
+        TypeSpec source of the API contract; api/openapi.yaml (OpenAPI 3.0) is generated from it and shared by the Go backend and the Next.js frontend.
+        Go handler tests validate every response against openapi.yaml via internal/apitest, so check that changes match the Go structs and status codes.
+        Every model with properties needs @extension("additionalProperties", false); internal/apitest enforces it.
     - path: "frontend/**"
       instructions: |
         Next.js 16 App Router, React 19, TypeScript strict, Tailwind CSS 4, pnpm.

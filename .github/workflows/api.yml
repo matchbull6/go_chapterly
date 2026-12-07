@@ -1,0 +1,53 @@
+name: api
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  changes:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      api: ${{ steps.filter.outputs.api }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dorny/paths-filter@v4
+        id: filter
+        with:
+          filters: |
+            api:
+              - "api/**"
+              - ".redocly.lint-ignore.yaml"
+              - ".github/workflows/api.yml"
+
+  api-check:
+    needs: changes
+    if: needs.changes.outputs.api == 'true'
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: api
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+        with:
+          package_json_file: api/package.json
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: api/.node-version
+          cache: pnpm
+          cache-dependency-path: api/pnpm-lock.yaml
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm format:check
+      - name: openapi.yaml up to date
+        run: pnpm build && git diff --exit-code -- openapi.yaml
+      - name: openapi lint
+        working-directory: .
+        run: npx --yes @redocly/cli@2.87.0 lint api/openapi.yaml

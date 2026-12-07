@@ -24,7 +24,7 @@ jobs:
           filters: |
             frontend:
               - "frontend/**"
-              - "api/**"
+              - "api/openapi.yaml"
               - "i18n/**"
               - ".github/workflows/frontend.yml"
 
