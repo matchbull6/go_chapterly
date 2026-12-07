@@ -4,8 +4,10 @@ import { notFound } from "next/navigation";
 import { hasLocale, NextIntlClientProvider } from "next-intl";
 import { getTranslations } from "next-intl/server";
 
+import { InlineScript } from "@/components/inline-script";
 import { SiteHeader } from "@/components/site-header";
 import { routing } from "@/i18n/routing";
+import { themeScript } from "@/lib/theme";
 
 import { Providers } from "../providers";
 
@@ -46,6 +48,9 @@ export default async function LocaleLayout({
       suppressHydrationWarning
       className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
     >
+      <head>
+        <InlineScript html={themeScript} />
+      </head>
       <body className="flex min-h-full flex-col">
         <NextIntlClientProvider>
           <Providers>
