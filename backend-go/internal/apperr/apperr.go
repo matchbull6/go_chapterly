@@ -24,7 +24,6 @@ const (
 	codeInvalidEmail FieldCode = "invalid_email"
 	codeTooShort     FieldCode = "too_short"
 	codeTooLong      FieldCode = "too_long"
-	codeTooLongBytes FieldCode = "too_long_bytes"
 	codeTooSmall     FieldCode = "too_small"
 	codeTooLarge     FieldCode = "too_large"
 	codeNotAllowed   FieldCode = "not_allowed"
@@ -70,10 +69,6 @@ func FieldTooShort(minLen int) FieldError {
 
 func FieldTooLong(maxLen int) FieldError {
 	return withMax(codeTooLong, maxLen)
-}
-
-func FieldTooLongBytes(maxBytes int) FieldError {
-	return withMax(codeTooLongBytes, maxBytes)
 }
 
 func FieldTooSmall(minValue int) FieldError {

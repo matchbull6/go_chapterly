@@ -7,20 +7,18 @@ import (
 	"log/slog"
 	"math/rand/v2"
 	"net/netip"
+	"runtime"
 	"strings"
 	"time"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
-	"golang.org/x/crypto/bcrypt"
 
 	"github.com/matchbull6/go_chapterly/backend-go/internal/apperr"
 	"github.com/matchbull6/go_chapterly/backend-go/internal/db"
 )
 
 const (
-	PasswordCost       = 12
-	maxPasswordBytes   = 72
 	usernameAttempts   = 5
 	uniqueViolation    = "23505"
 	emailConstraint    = "users_email_key"
@@ -39,26 +37,35 @@ type DB interface {
 }
 
 type Config struct {
-	JWTSecret    []byte
-	AccessTTL    time.Duration
-	RefreshTTL   time.Duration
-	PasswordCost int
+	JWTSecret  []byte
+	AccessTTL  time.Duration
+	RefreshTTL time.Duration
+	Password   PasswordParams
 }
 
 type Service struct {
 	db          DB
 	q           *db.Queries
 	cfg         Config
-	dummyHash   []byte
+	passwords   *passwordHasher
+	dummyHash   string
 	newUsername func() string
 }
 
 func NewService(conn DB, cfg Config) (*Service, error) {
-	dummyHash, err := bcrypt.GenerateFromPassword([]byte("dummy password"), cfg.PasswordCost)
+	passwords := newPasswordHasher(cfg.Password, runtime.NumCPU())
+	dummyHash, err := passwords.hash(context.Background(), "dummy password")
 	if err != nil {
 		return nil, fmt.Errorf("dummy hash: %w", err)
 	}
-	return &Service{db: conn, q: db.New(conn), cfg: cfg, dummyHash: dummyHash, newUsername: newUsername}, nil
+	return &Service{
+		db:          conn,
+		q:           db.New(conn),
+		cfg:         cfg,
+		passwords:   passwords,
+		dummyHash:   dummyHash,
+		newUsername: newUsername,
+	}, nil
 }
 
 type Client struct {
@@ -86,7 +93,7 @@ type LoginParams struct {
 }
 
 func (s *Service) Register(ctx context.Context, p RegisterParams, c Client) (Session, error) {
-	params, err := s.newUserParams(p)
+	params, err := s.newUserParams(ctx, p)
 	if err != nil {
 		return Session{}, err
 	}
@@ -108,19 +115,20 @@ func (s *Service) Register(ctx context.Context, p RegisterParams, c Client) (Ses
 
 func (s *Service) Login(ctx context.Context, p LoginParams, c Client) (Session, error) {
 	user, err := s.q.GetUserByLogin(ctx, p.Login)
-	if errors.Is(err, pgx.ErrNoRows) {
-		_ = bcrypt.CompareHashAndPassword(s.dummyHash, []byte(p.Password))
-		return Session{}, errInvalidCredentials
-	}
-	if err != nil {
+	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
 		return Session{}, fmt.Errorf("get user: %w", err)
 	}
 
+	hasPassword := err == nil && user.PasswordHash != nil
 	hash := s.dummyHash
-	if user.PasswordHash != nil {
-		hash = []byte(*user.PasswordHash)
+	if hasPassword {
+		hash = *user.PasswordHash
 	}
-	if err := bcrypt.CompareHashAndPassword(hash, []byte(p.Password)); err != nil || user.PasswordHash == nil {
+	ok, err := s.passwords.verify(ctx, hash, p.Password)
+	if err != nil {
+		return Session{}, fmt.Errorf("verify password: %w", err)
+	}
+	if !ok || !hasPassword {
 		return Session{}, errInvalidCredentials
 	}
 
@@ -187,20 +195,16 @@ func (s *Service) Logout(ctx context.Context, refreshToken string) error {
 	return nil
 }
 
-func (s *Service) newUserParams(p RegisterParams) (db.CreateUserParams, error) {
+func (s *Service) newUserParams(ctx context.Context, p RegisterParams) (db.CreateUserParams, error) {
 	displayName := strings.TrimSpace(p.DisplayName)
 	if displayName == "" {
 		return db.CreateUserParams{}, apperr.Invalid("display_name", apperr.FieldRequired())
 	}
-	if len(p.Password) > maxPasswordBytes {
-		return db.CreateUserParams{}, apperr.Invalid("password", apperr.FieldTooLongBytes(maxPasswordBytes))
-	}
 
-	hash, err := bcrypt.GenerateFromPassword([]byte(p.Password), s.cfg.PasswordCost)
+	passwordHash, err := s.passwords.hash(ctx, p.Password)
 	if err != nil {
 		return db.CreateUserParams{}, fmt.Errorf("hash password: %w", err)
 	}
-	passwordHash := string(hash)
 	return db.CreateUserParams{DisplayName: displayName, Email: p.Email, PasswordHash: &passwordHash}, nil
 }
 

@@ -1,5 +1,6 @@
 # yaml-language-server: $schema=https://coderabbit.ai/integrations/schema.v2.json
 language: en-US
+tone_instructions: "Pre-release project with no users or production data: do not flag data migration of existing rows, binary rollback, mixed-version deployment or legacy-data concerns. Goose Down migrations must still reverse Up."
 reviews:
   profile: chill
   high_level_summary: true
