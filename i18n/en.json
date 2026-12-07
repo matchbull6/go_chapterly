@@ -1,0 +1,17 @@
+{
+  "Metadata": {
+    "description": "Write, publish and read books"
+  },
+  "HomePage": {
+    "tagline": "Write, publish and read books."
+  },
+  "ThemeToggle": {
+    "label": "Theme",
+    "light": "Light",
+    "dark": "Dark",
+    "system": "System"
+  },
+  "LocaleSwitcher": {
+    "label": "Language"
+  }
+}

@@ -1,0 +1,17 @@
+{
+  "Metadata": {
+    "description": "Пишите, публикуйте и читайте книги"
+  },
+  "HomePage": {
+    "tagline": "Пишите, публикуйте и читайте книги."
+  },
+  "ThemeToggle": {
+    "label": "Тема",
+    "light": "Светлая",
+    "dark": "Тёмная",
+    "system": "Системная"
+  },
+  "LocaleSwitcher": {
+    "label": "Язык"
+  }
+}
