@@ -4,23 +4,6 @@
  */
 
 export interface paths {
-    "/auth/register": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Register and log in */
-        post: operations["register"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/auth/login": {
         parameters: {
             query?: never;
@@ -32,27 +15,6 @@ export interface paths {
         put?: never;
         /** Log in by email or username */
         post: operations["login"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/auth/refresh": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Rotate the refresh token and issue a new access token
-         * @description Exchanges the `refresh_token` cookie for a new pair of tokens; the old refresh token stops working.
-         *     On 401 and 403 both auth cookies are cleared.
-         */
-        post: operations["refresh"];
         delete?: never;
         options?: never;
         head?: never;
@@ -82,6 +44,44 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/auth/refresh": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Rotate the refresh token and issue a new access token
+         * @description Exchanges the `refresh_token` cookie for a new pair of tokens; the old refresh token stops working.
+         *     On 401 and 403 both auth cookies are cleared.
+         */
+        post: operations["refresh"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/auth/register": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Register and log in */
+        post: operations["register"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/users/me": {
         parameters: {
             query?: never;
@@ -103,56 +103,9 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
-        RegisterRequest: {
-            /** @example Jane Doe */
-            display_name: string;
-            /**
-             * Format: email
-             * @example jane@example.com
-             */
-            email: string;
-            /**
-             * @description 8 to 128 characters, any Unicode; compared after NFC normalization
-             * @example secret123
-             */
-            password: string;
-        };
-        LoginRequest: {
-            /**
-             * @description Email or username
-             * @example jane@example.com
-             */
-            login: string;
-            /** @example secret123 */
-            password: string;
-        };
         AuthResponse: {
             user: components["schemas"]["User"];
         };
-        RefreshResponse: {
-            /**
-             * Format: date-time
-             * @example 2026-12-05T10:15:00Z
-             */
-            access_expires_at: string;
-        };
-        User: {
-            /** Format: uuid */
-            id: string;
-            /** @example id123456789 */
-            username: string;
-            /** @example Jane Doe */
-            display_name: string;
-            /** Format: email */
-            email: string;
-            avatar: string | null;
-            bio: string;
-            role: components["schemas"]["Role"];
-            /** Format: date-time */
-            created_at: string;
-        };
-        /** @enum {string} */
-        Role: "user" | "moderator" | "admin";
         Error: {
             code: components["schemas"]["ErrorCode"];
             /** @description English text for logs and debugging; clients show a translation of `code` */
@@ -165,6 +118,8 @@ export interface components {
                 [key: string]: components["schemas"]["FieldError"];
             };
         };
+        /** @enum {string} */
+        ErrorCode: "BAD_REQUEST" | "UNSUPPORTED_MEDIA_TYPE" | "VALIDATION_ERROR" | "UNAUTHORIZED" | "INVALID_CREDENTIALS" | "FORBIDDEN" | "USER_BANNED" | "PURCHASE_REQUIRED" | "NOT_FOUND" | "CONFLICT" | "RATE_LIMITED" | "INTERNAL_ERROR";
         FieldError: {
             code: components["schemas"]["FieldErrorCode"];
             params?: components["schemas"]["FieldErrorParams"];
@@ -184,127 +139,62 @@ export interface components {
             max?: number;
             allowed?: string[];
         };
+        LoginRequest: {
+            /**
+             * @description Email or username
+             * @example jane@example.com
+             */
+            login: string;
+            /** @example secret123 */
+            password: string;
+        };
+        RefreshResponse: {
+            /**
+             * Format: date-time
+             * @example 2026-12-05T10:15:00Z
+             */
+            access_expires_at: string;
+        };
+        RegisterRequest: {
+            /** @example Jane Doe */
+            display_name: string;
+            /**
+             * Format: email
+             * @example jane@example.com
+             */
+            email: string;
+            /**
+             * @description 8 to 128 characters, any Unicode; compared after NFC normalization
+             * @example secret123
+             */
+            password: string;
+        };
         /** @enum {string} */
-        ErrorCode: "BAD_REQUEST" | "UNSUPPORTED_MEDIA_TYPE" | "VALIDATION_ERROR" | "UNAUTHORIZED" | "INVALID_CREDENTIALS" | "FORBIDDEN" | "USER_BANNED" | "PURCHASE_REQUIRED" | "NOT_FOUND" | "CONFLICT" | "RATE_LIMITED" | "INTERNAL_ERROR";
-    };
-    responses: {
-        /** @description Malformed JSON or unknown field */
-        BadRequest: {
-            headers: {
-                [name: string]: unknown;
-            };
-            content: {
-                "application/json": components["schemas"]["Error"];
-            };
-        };
-        /** @description Not authenticated, invalid credentials or invalid session */
-        Unauthorized: {
-            headers: {
-                [name: string]: unknown;
-            };
-            content: {
-                "application/json": components["schemas"]["Error"];
-            };
-        };
-        /** @description User is banned */
-        Forbidden: {
-            headers: {
-                [name: string]: unknown;
-            };
-            content: {
-                "application/json": components["schemas"]["Error"];
-            };
-        };
-        /** @description Email is taken */
-        Conflict: {
-            headers: {
-                [name: string]: unknown;
-            };
-            content: {
-                "application/json": components["schemas"]["Error"];
-            };
-        };
-        /** @description Content-Type is not application/json */
-        UnsupportedMediaType: {
-            headers: {
-                [name: string]: unknown;
-            };
-            content: {
-                "application/json": components["schemas"]["Error"];
-            };
-        };
-        /** @description Request body failed validation */
-        ValidationError: {
-            headers: {
-                [name: string]: unknown;
-            };
-            content: {
-                "application/json": components["schemas"]["Error"];
-            };
-        };
-        /** @description Too many requests */
-        RateLimited: {
-            headers: {
-                "Retry-After": components["headers"]["RetryAfter"];
-                [name: string]: unknown;
-            };
-            content: {
-                "application/json": components["schemas"]["Error"];
-            };
-        };
-        /** @description Unexpected server error */
-        InternalError: {
-            headers: {
-                [name: string]: unknown;
-            };
-            content: {
-                "application/json": components["schemas"]["Error"];
-            };
+        Role: "user" | "moderator" | "admin";
+        User: {
+            /** Format: uuid */
+            id: string;
+            /** @example id123456789 */
+            username: string;
+            /** @example Jane Doe */
+            display_name: string;
+            /** Format: email */
+            email: string;
+            avatar: string | null;
+            bio: string;
+            role: components["schemas"]["Role"];
+            /** Format: date-time */
+            created_at: string;
         };
     };
+    responses: never;
     parameters: never;
     requestBodies: never;
-    headers: {
-        /** @description `access_token` and `refresh_token` cookies (HttpOnly, SameSite=Lax) */
-        AuthCookies: string;
-        /** @description Seconds to wait before retrying */
-        RetryAfter: number;
-    };
+    headers: never;
     pathItems: never;
 }
 export type $defs = Record<string, never>;
 export interface operations {
-    register: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["RegisterRequest"];
-            };
-        };
-        responses: {
-            /** @description User created, auth cookies set */
-            201: {
-                headers: {
-                    "Set-Cookie": components["headers"]["AuthCookies"];
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["AuthResponse"];
-                };
-            };
-            400: components["responses"]["BadRequest"];
-            409: components["responses"]["Conflict"];
-            415: components["responses"]["UnsupportedMediaType"];
-            422: components["responses"]["ValidationError"];
-            429: components["responses"]["RateLimited"];
-            500: components["responses"]["InternalError"];
-        };
-    };
     login: {
         parameters: {
             query?: never;
@@ -321,44 +211,79 @@ export interface operations {
             /** @description Logged in, auth cookies set */
             200: {
                 headers: {
-                    "Set-Cookie": components["headers"]["AuthCookies"];
+                    /** @description `access_token` and `refresh_token` cookies (HttpOnly, SameSite=Lax) */
+                    "Set-Cookie": string;
                     [name: string]: unknown;
                 };
                 content: {
                     "application/json": components["schemas"]["AuthResponse"];
                 };
             };
-            400: components["responses"]["BadRequest"];
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            415: components["responses"]["UnsupportedMediaType"];
-            422: components["responses"]["ValidationError"];
-            429: components["responses"]["RateLimited"];
-            500: components["responses"]["InternalError"];
-        };
-    };
-    refresh: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Tokens rotated, new auth cookies set */
-            200: {
+            /** @description Malformed JSON or unknown field */
+            400: {
                 headers: {
-                    "Set-Cookie": components["headers"]["AuthCookies"];
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["RefreshResponse"];
+                    "application/json": components["schemas"]["Error"];
                 };
             };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            500: components["responses"]["InternalError"];
+            /** @description Not authenticated, invalid credentials or invalid session */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description User is banned */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Content-Type is not application/json */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Request body failed validation */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Too many requests */
+            429: {
+                headers: {
+                    /** @description Seconds to wait before retrying */
+                    "Retry-After": number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unexpected server error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
         };
     };
     logout: {
@@ -373,12 +298,152 @@ export interface operations {
             /** @description Logged out, auth cookies cleared */
             204: {
                 headers: {
-                    "Set-Cookie": components["headers"]["AuthCookies"];
+                    /** @description `access_token` and `refresh_token` cookies (HttpOnly, SameSite=Lax) */
+                    "Set-Cookie": string;
                     [name: string]: unknown;
                 };
                 content?: never;
             };
-            500: components["responses"]["InternalError"];
+            /** @description Unexpected server error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    refresh: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Tokens rotated, new auth cookies set */
+            200: {
+                headers: {
+                    /** @description `access_token` and `refresh_token` cookies (HttpOnly, SameSite=Lax) */
+                    "Set-Cookie": string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RefreshResponse"];
+                };
+            };
+            /** @description Not authenticated, invalid credentials or invalid session */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description User is banned */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unexpected server error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    register: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RegisterRequest"];
+            };
+        };
+        responses: {
+            /** @description User created, auth cookies set */
+            201: {
+                headers: {
+                    /** @description `access_token` and `refresh_token` cookies (HttpOnly, SameSite=Lax) */
+                    "Set-Cookie": string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AuthResponse"];
+                };
+            };
+            /** @description Malformed JSON or unknown field */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Email is taken */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Content-Type is not application/json */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Request body failed validation */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Too many requests */
+            429: {
+                headers: {
+                    /** @description Seconds to wait before retrying */
+                    "Retry-After": number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unexpected server error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
         };
     };
     getMe: {
@@ -399,8 +464,24 @@ export interface operations {
                     "application/json": components["schemas"]["User"];
                 };
             };
-            401: components["responses"]["Unauthorized"];
-            500: components["responses"]["InternalError"];
+            /** @description Not authenticated, invalid credentials or invalid session */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unexpected server error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
         };
     };
 }

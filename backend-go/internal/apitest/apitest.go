@@ -25,7 +25,7 @@ var formats = []openapi3.SchemaValidationOption{
 	openapi3.WithStringFormatValidator("email", openapi3.NewRegexpFormatValidator(openapi3.FormatOfStringForEmail)),
 }
 
-var loadRouter = sync.OnceValues(func() (routers.Router, error) {
+var loadDoc = sync.OnceValues(func() (*openapi3.T, error) {
 	_, file, _, _ := runtime.Caller(0)
 	path := filepath.Join(filepath.Dir(file), "..", "..", "..", "api", "openapi.yaml")
 
@@ -34,6 +34,14 @@ var loadRouter = sync.OnceValues(func() (routers.Router, error) {
 		return nil, err
 	}
 	if err := doc.Validate(context.Background()); err != nil {
+		return nil, err
+	}
+	return doc, nil
+})
+
+var loadRouter = sync.OnceValues(func() (routers.Router, error) {
+	doc, err := loadDoc()
+	if err != nil {
 		return nil, err
 	}
 	return gorillamux.NewRouter(doc)

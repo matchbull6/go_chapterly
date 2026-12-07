@@ -25,6 +25,17 @@ updates:
     commit-message:
       prefix: chore
 
+  - package-ecosystem: npm
+    directory: /api
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5
+    groups:
+      typespec:
+        patterns: ["@typespec/*"]
+    commit-message:
+      prefix: chore
+
   - package-ecosystem: github-actions
     directory: /
     schedule:
