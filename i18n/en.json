@@ -18,6 +18,16 @@
     "login": "Log in",
     "logout": "Log out"
   },
+  "NotFoundPage": {
+    "title": "Page not found",
+    "description": "This page doesn't exist or has been moved.",
+    "home": "Go to home page"
+  },
+  "ErrorPage": {
+    "title": "Something went wrong",
+    "description": "An unexpected error occurred. Try again or come back later.",
+    "retry": "Try again"
+  },
   "Auth": {
     "login": {
       "title": "Log in",
