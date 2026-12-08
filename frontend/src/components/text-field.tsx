@@ -1,6 +1,6 @@
 "use client";
 
-import type { ComponentProps } from "react";
+import { type ComponentProps, useId } from "react";
 import {
   type Control,
   Controller,
@@ -25,28 +25,28 @@ export function TextField<T extends FieldValues>({
   autoComplete,
   required,
 }: TextFieldProps<T>) {
+  const id = useId();
+  const errorId = `${id}-error`;
+
   return (
     <Controller
       control={control}
       name={name}
-      render={({ field, fieldState }) => {
-        const errorId = `${field.name}-error`;
-        return (
-          <Field data-invalid={fieldState.invalid}>
-            <FieldLabel htmlFor={field.name}>{label}</FieldLabel>
-            <Input
-              {...field}
-              id={field.name}
-              type={type}
-              autoComplete={autoComplete}
-              required={required}
-              aria-invalid={fieldState.invalid}
-              aria-describedby={fieldState.error ? errorId : undefined}
-            />
-            <FieldError id={errorId} errors={[fieldState.error]} />
-          </Field>
-        );
-      }}
+      render={({ field, fieldState }) => (
+        <Field data-invalid={fieldState.invalid}>
+          <FieldLabel htmlFor={id}>{label}</FieldLabel>
+          <Input
+            {...field}
+            id={id}
+            type={type}
+            autoComplete={autoComplete}
+            required={required}
+            aria-invalid={fieldState.invalid}
+            aria-describedby={fieldState.error ? errorId : undefined}
+          />
+          <FieldError id={errorId} errors={[fieldState.error]} />
+        </Field>
+      )}
     />
   );
 }

@@ -10,6 +10,8 @@ import {
 } from "@/components/ui/card";
 import { Link } from "@/i18n/navigation";
 
+import { RedirectIfAuthenticated } from "./redirect-if-authenticated";
+
 type AuthCardProps = {
   title: string;
   description: string;
@@ -29,6 +31,7 @@ export function AuthCard({
 }: AuthCardProps) {
   return (
     <main className="mx-auto flex w-full max-w-sm flex-1 flex-col justify-center px-6 py-16">
+      <RedirectIfAuthenticated />
       <Card>
         <CardHeader>
           <CardTitle>

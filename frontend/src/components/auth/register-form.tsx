@@ -8,6 +8,7 @@ import { TextField } from "@/components/text-field";
 import { Button } from "@/components/ui/button";
 import { FieldError, FieldGroup } from "@/components/ui/field";
 import { useFormErrors, useSchemaResolver } from "@/hooks/use-form-errors";
+import { useSetSessionUser } from "@/hooks/use-session";
 import { useRouter } from "@/i18n/navigation";
 import { fetchClient } from "@/lib/api/client";
 import { email, text } from "@/lib/validation";
@@ -28,12 +29,16 @@ export function RegisterForm() {
     defaultValues: { display_name: "", email: "", password: "" },
   });
   const { send } = useFormErrors(form);
+  const setSessionUser = useSetSessionUser();
 
   async function onSubmit(body: Values) {
-    const ok = await send(() => fetchClient.POST("/auth/register", { body }));
-    if (!ok) return;
+    const result = await send(() =>
+      fetchClient.POST("/auth/register", { body }),
+    );
+    if (!result) return;
+    setSessionUser(result.data.user);
     form.reset();
-    router.push("/");
+    router.replace("/");
   }
 
   return (

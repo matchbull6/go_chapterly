@@ -14,8 +14,9 @@
   "LocaleSwitcher": {
     "label": "Язык"
   },
-  "SiteHeader": {
-    "login": "Войти"
+  "UserMenu": {
+    "login": "Войти",
+    "logout": "Выйти"
   },
   "Auth": {
     "login": {
