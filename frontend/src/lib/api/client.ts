@@ -3,6 +3,8 @@ import createClient from "openapi-react-query";
 
 import type { paths } from "./schema";
 
+const refreshWaitMs = 3000;
+
 const pending = new Map<string, Request>();
 let refreshing: Promise<boolean> | null = null;
 let signingOut = false;
@@ -45,6 +47,11 @@ export const $api = createClient(fetchClient);
 
 export async function signOut() {
   signingOut = true;
-  await refreshing?.catch(() => false);
+  if (refreshing) {
+    await Promise.race([
+      refreshing.catch(() => false),
+      new Promise((resolve) => setTimeout(resolve, refreshWaitMs)),
+    ]);
+  }
   await fetchClient.POST("/auth/logout").catch(() => undefined);
 }
