@@ -125,10 +125,16 @@ func run() error {
 }
 
 func newLogger(cfg config.Config) *slog.Logger {
-	opts := &slog.HandlerOptions{Level: cfg.LogLevel}
-	var h slog.Handler = slog.NewTextHandler(os.Stdout, opts)
+	var h slog.Handler
 	if cfg.Env == config.EnvProd {
-		h = slog.NewJSONHandler(os.Stdout, opts)
+		h = slog.NewJSONHandler(os.Stdout, &slog.HandlerOptions{Level: cfg.LogLevel})
+	} else {
+		h = httpx.NewDevHandler(os.Stdout, cfg.LogLevel, isTerminal(os.Stdout))
 	}
 	return slog.New(httpx.LogHandler{Handler: h})
+}
+
+func isTerminal(f *os.File) bool {
+	info, err := f.Stat()
+	return err == nil && info.Mode()&os.ModeCharDevice != 0
 }
