@@ -6,9 +6,17 @@ type TextRules = {
   min?: number;
   max: number;
   trim?: boolean;
+  noControl?: boolean;
 };
 
-export function text({ min = 0, max, trim = false }: TextRules) {
+const controlChar = /\p{Cc}/u;
+
+export function text({
+  min = 0,
+  max,
+  trim = false,
+  noControl = false,
+}: TextRules) {
   return z.string().check((ctx) => {
     const fail = (error: FieldError) =>
       ctx.issues.push({ code: "custom", input: ctx.value, params: error });
@@ -18,6 +26,9 @@ export function text({ min = 0, max, trim = false }: TextRules) {
     if (min > 0 && empty) fail({ code: "required" });
     else if (length < min) fail({ code: "too_short", params: { min } });
     else if (length > max) fail({ code: "too_long", params: { max } });
+    else if (noControl && controlChar.test(ctx.value)) {
+      fail({ code: "invalid" });
+    }
   });
 }
 

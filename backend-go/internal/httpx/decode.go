@@ -9,6 +9,7 @@ import (
 	"reflect"
 	"strconv"
 	"strings"
+	"unicode"
 
 	"github.com/go-playground/validator/v10"
 
@@ -28,7 +29,14 @@ func newValidator() *validator.Validate {
 		}
 		return name
 	})
+	if err := v.RegisterValidation("nocontrol", noControl); err != nil {
+		panic(err)
+	}
 	return v
+}
+
+func noControl(fl validator.FieldLevel) bool {
+	return !strings.ContainsFunc(fl.Field().String(), unicode.IsControl)
 }
 
 func Decode(w http.ResponseWriter, r *http.Request, dst any) error {

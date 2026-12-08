@@ -98,6 +98,17 @@ func TestRegisterHandlerPasswordTooLong(t *testing.T) {
 	}`, rec.Body.String())
 }
 
+func TestRegisterHandlerPasswordControlCharacters(t *testing.T) {
+	rec := postJSON(t, newServer(t), "/auth/register", `{"display_name":"Jane","email":"jane@example.com","password":"secret\r\n123"}`)
+
+	assert.Equal(t, http.StatusUnprocessableEntity, rec.Code)
+	assert.JSONEq(t, `{
+		"code": "VALIDATION_ERROR",
+		"message": "Validation failed",
+		"fields": {"password": {"code": "invalid"}}
+	}`, rec.Body.String())
+}
+
 func TestAuthRequestErrorContract(t *testing.T) {
 	h := auth.NewHandler(nil, auth.CookieConfig{})
 	mux := http.NewServeMux()

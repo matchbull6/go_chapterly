@@ -16,7 +16,7 @@ import { email, text } from "@/lib/validation";
 const schema = z.object({
   display_name: text({ min: 1, max: 100, trim: true }),
   email: email({ max: 254 }),
-  password: text({ min: 8, max: 128 }),
+  password: text({ min: 8, max: 128, noControl: true }),
 });
 
 type Values = z.infer<typeof schema>;

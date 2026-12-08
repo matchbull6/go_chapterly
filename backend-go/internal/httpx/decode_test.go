@@ -21,6 +21,7 @@ func TestValidateFieldCodes(t *testing.T) {
 		Kind  string   `json:"kind" validate:"omitempty,oneof=draft published"`
 		Tags  []string `json:"tags" validate:"max=1"`
 		URL   string   `json:"url" validate:"omitempty,url"`
+		Plain string   `json:"plain" validate:"nocontrol"`
 	}
 
 	tests := []struct {
@@ -37,6 +38,8 @@ func TestValidateFieldCodes(t *testing.T) {
 		{"oneof", input{Name: "a", Kind: "deleted"}, `{"kind":{"code":"not_allowed","params":{"allowed":["draft","published"]}}}`},
 		{"slice max counts items", input{Name: "a", Tags: []string{"x", "y"}}, `{"tags":{"code":"too_long","params":{"max":1}}}`},
 		{"unknown tag", input{Name: "a", URL: "not a url"}, `{"url":{"code":"invalid"}}`},
+		{"control character", input{Name: "a", Plain: "line\nbreak"}, `{"plain":{"code":"invalid"}}`},
+		{"c1 control character", input{Name: "a", Plain: "x\u0085"}, `{"plain":{"code":"invalid"}}`},
 	}
 
 	for _, tt := range tests {
