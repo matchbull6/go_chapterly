@@ -164,7 +164,7 @@ export interface components {
              */
             email: string;
             /**
-             * @description 8 to 128 characters, any Unicode; compared after NFC normalization
+             * @description 8 to 128 characters, any Unicode except control characters (`invalid`); compared after NFC normalization
              * @example secret123
              */
             password: string;

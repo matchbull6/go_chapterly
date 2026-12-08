@@ -33,7 +33,7 @@ func NewHandler(svc *Service, cookies CookieConfig) *Handler {
 type RegisterRequest struct {
 	DisplayName string `json:"display_name" validate:"required,max=100"`
 	Email       string `json:"email" validate:"required,email,max=254"`
-	Password    string `json:"password" validate:"required,min=8,max=128"`
+	Password    string `json:"password" validate:"required,min=8,max=128,nocontrol"`
 }
 
 type LoginRequest struct {

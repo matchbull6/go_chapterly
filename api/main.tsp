@@ -43,7 +43,7 @@ model RegisterRequest {
   @example("jane@example.com")
   email: string;
 
-  @doc("8 to 128 characters, any Unicode; compared after NFC normalization")
+  @doc("8 to 128 characters, any Unicode except control characters (`invalid`); compared after NFC normalization")
   @minLength(8)
   @maxLength(128)
   @example("secret123")
