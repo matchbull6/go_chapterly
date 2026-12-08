@@ -6,7 +6,6 @@ import (
 	"strings"
 	"time"
 
-	"github.com/matchbull6/go_chapterly/backend-go/internal/apperr"
 	"github.com/matchbull6/go_chapterly/backend-go/internal/httpx"
 	"github.com/matchbull6/go_chapterly/backend-go/internal/users"
 )
@@ -71,7 +70,7 @@ func (h *Handler) Login(w http.ResponseWriter, r *http.Request, req LoginRequest
 func (h *Handler) Refresh(w http.ResponseWriter, r *http.Request, _ httpx.Empty) (RefreshResponse, error) {
 	sess, err := h.svc.Refresh(r.Context(), refreshToken(r), clientFrom(r))
 	if err != nil {
-		if errors.As(err, new(*apperr.Error)) {
+		if errors.Is(err, errSessionExpired) || errors.Is(err, errUserBanned) {
 			h.clearCookies(w)
 		}
 		return RefreshResponse{}, err

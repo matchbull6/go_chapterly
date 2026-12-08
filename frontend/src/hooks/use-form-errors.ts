@@ -6,7 +6,11 @@ import type { z } from "zod";
 import { type FieldError, isApiError } from "@/lib/api/errors";
 import { toFieldError } from "@/lib/validation";
 
-type ApiResult = { error?: unknown; response: Response };
+type ApiResult<D = unknown> = {
+  data?: D;
+  error?: unknown;
+  response: Response;
+};
 
 function useFieldMessage() {
   const t = useTranslations("Errors.fields");
@@ -66,17 +70,17 @@ export function useFormErrors<T extends FieldValues>(form: UseFormReturn<T>) {
     showRoot(t(`api.${error.code}`));
   }
 
-  async function send(request: () => Promise<ApiResult>) {
-    let result: ApiResult;
+  async function send<D>(request: () => Promise<ApiResult<D>>) {
+    let result: ApiResult<D>;
     try {
       result = await request();
     } catch {
       showRoot(t("network"));
-      return false;
+      return null;
     }
-    if (result.response.ok) return true;
+    if (result.response.ok) return { data: result.data as D };
     report(result);
-    return false;
+    return null;
   }
 
   return { send };

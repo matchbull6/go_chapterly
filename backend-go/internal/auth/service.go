@@ -27,7 +27,8 @@ const (
 
 var (
 	errInvalidCredentials = apperr.New(apperr.InvalidCredentials, "Invalid login or password")
-	errInvalidSession     = apperr.New(apperr.Unauthorized, "Session is invalid or expired")
+	errSessionNotFound    = apperr.New(apperr.Unauthorized, "Session is invalid or expired")
+	errSessionExpired     = apperr.New(apperr.Unauthorized, "Session is invalid or expired")
 	errUserBanned         = apperr.New(apperr.UserBanned, "User is banned")
 )
 
@@ -144,7 +145,7 @@ func (s *Service) Login(ctx context.Context, p LoginParams, c Client) (Session, 
 
 func (s *Service) Refresh(ctx context.Context, refreshToken string, c Client) (Session, error) {
 	if refreshToken == "" {
-		return Session{}, errInvalidSession
+		return Session{}, errSessionNotFound
 	}
 
 	var sess Session
@@ -153,13 +154,13 @@ func (s *Service) Refresh(ctx context.Context, refreshToken string, c Client) (S
 		q := s.q.WithTx(tx)
 		old, err := q.DeleteSessionByHash(ctx, hashToken(refreshToken))
 		if errors.Is(err, pgx.ErrNoRows) {
-			return errInvalidSession
+			return errSessionNotFound
 		}
 		if err != nil {
 			return fmt.Errorf("delete session: %w", err)
 		}
 		if !old.ExpiresAt.After(time.Now()) {
-			rejected = errInvalidSession
+			rejected = errSessionExpired
 			return nil
 		}
 
