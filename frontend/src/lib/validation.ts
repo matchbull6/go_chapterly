@@ -22,7 +22,9 @@ export function text({ min = 0, max, trim = false }: TextRules) {
 }
 
 export function email({ max }: { max: number }) {
-  return text({ min: 1, max }).pipe(z.email());
+  return text({ min: 1, max }).pipe(
+    z.email({ pattern: z.regexes.unicodeEmail }),
+  );
 }
 
 export function toFieldError(issue: z.core.$ZodRawIssue): FieldError {

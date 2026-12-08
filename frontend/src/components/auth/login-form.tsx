@@ -47,6 +47,7 @@ export function LoginForm() {
           name="login"
           label={t("login")}
           autoComplete="username"
+          required
         />
         <TextField
           control={form.control}
@@ -54,6 +55,7 @@ export function LoginForm() {
           label={t("password")}
           type="password"
           autoComplete="current-password"
+          required
         />
       </FieldGroup>
       <FieldError errors={[form.formState.errors.root?.server]} />

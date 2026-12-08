@@ -48,6 +48,7 @@ export function RegisterForm() {
           name="display_name"
           label={t("displayName")}
           autoComplete="name"
+          required
         />
         <TextField
           control={form.control}
@@ -55,6 +56,7 @@ export function RegisterForm() {
           label={t("email")}
           type="email"
           autoComplete="email"
+          required
         />
         <TextField
           control={form.control}
@@ -62,6 +64,7 @@ export function RegisterForm() {
           label={t("password")}
           type="password"
           autoComplete="new-password"
+          required
         />
       </FieldGroup>
       <FieldError errors={[form.formState.errors.root?.server]} />

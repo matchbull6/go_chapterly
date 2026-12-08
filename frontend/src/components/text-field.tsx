@@ -15,7 +15,7 @@ type TextFieldProps<T extends FieldValues> = {
   control: Control<T>;
   name: FieldPath<T>;
   label: string;
-} & Pick<ComponentProps<"input">, "type" | "autoComplete">;
+} & Pick<ComponentProps<"input">, "type" | "autoComplete" | "required">;
 
 export function TextField<T extends FieldValues>({
   control,
@@ -23,24 +23,30 @@ export function TextField<T extends FieldValues>({
   label,
   type = "text",
   autoComplete,
+  required,
 }: TextFieldProps<T>) {
   return (
     <Controller
       control={control}
       name={name}
-      render={({ field, fieldState }) => (
-        <Field data-invalid={fieldState.invalid}>
-          <FieldLabel htmlFor={field.name}>{label}</FieldLabel>
-          <Input
-            {...field}
-            id={field.name}
-            type={type}
-            autoComplete={autoComplete}
-            aria-invalid={fieldState.invalid}
-          />
-          <FieldError errors={[fieldState.error]} />
-        </Field>
-      )}
+      render={({ field, fieldState }) => {
+        const errorId = `${field.name}-error`;
+        return (
+          <Field data-invalid={fieldState.invalid}>
+            <FieldLabel htmlFor={field.name}>{label}</FieldLabel>
+            <Input
+              {...field}
+              id={field.name}
+              type={type}
+              autoComplete={autoComplete}
+              required={required}
+              aria-invalid={fieldState.invalid}
+              aria-describedby={fieldState.error ? errorId : undefined}
+            />
+            <FieldError id={errorId} errors={[fieldState.error]} />
+          </Field>
+        );
+      }}
     />
   );
 }
