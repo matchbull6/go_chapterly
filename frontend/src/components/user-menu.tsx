@@ -15,7 +15,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { useSession } from "@/hooks/use-session";
 import { getPathname, Link } from "@/i18n/navigation";
-import { fetchClient } from "@/lib/api/client";
+import { signOut } from "@/lib/api/client";
 
 export function UserMenu() {
   const t = useTranslations("UserMenu");
@@ -41,7 +41,7 @@ export function UserMenu() {
   }
 
   async function logout() {
-    await fetchClient.POST("/auth/logout").catch(() => undefined);
+    await signOut();
     window.location.assign(getPathname({ href: "/", locale }));
   }
 

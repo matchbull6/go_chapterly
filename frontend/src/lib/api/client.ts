@@ -5,6 +5,7 @@ import type { paths } from "./schema";
 
 const pending = new Map<string, Request>();
 let refreshing: Promise<boolean> | null = null;
+let signingOut = false;
 
 async function requestRefresh() {
   const { response } = await fetchClient.POST("/auth/refresh");
@@ -14,6 +15,7 @@ async function requestRefresh() {
 }
 
 function refreshSession() {
+  if (signingOut) return Promise.resolve(false);
   refreshing ??= requestRefresh().finally(() => {
     refreshing = null;
   });
@@ -40,3 +42,9 @@ export const fetchClient = createFetchClient<paths>({ baseUrl: "/api/v1" });
 fetchClient.use(refreshOnUnauthorized);
 
 export const $api = createClient(fetchClient);
+
+export async function signOut() {
+  signingOut = true;
+  await refreshing?.catch(() => false);
+  await fetchClient.POST("/auth/logout").catch(() => undefined);
+}
