@@ -2,7 +2,8 @@ import path from "node:path";
 import type { NextConfig } from "next";
 import createNextIntlPlugin from "next-intl/plugin";
 
-const apiURL = process.env.API_URL ?? "http://localhost:8080";
+import { env } from "./src/env";
+
 const repoRoot = path.join(__dirname, "..");
 
 const nextConfig: NextConfig = {
@@ -20,7 +21,7 @@ const nextConfig: NextConfig = {
   },
   async rewrites() {
     return [
-      { source: "/api/v1/:path*", destination: `${apiURL}/api/v1/:path*` },
+      { source: "/api/v1/:path*", destination: `${env.API_URL}/api/v1/:path*` },
     ];
   },
 };
