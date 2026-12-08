@@ -13,5 +13,58 @@
   },
   "LocaleSwitcher": {
     "label": "Язык"
+  },
+  "SiteHeader": {
+    "login": "Войти"
+  },
+  "Auth": {
+    "login": {
+      "title": "Вход",
+      "description": "С возвращением в Chapterly",
+      "login": "Email или имя пользователя",
+      "password": "Пароль",
+      "submit": "Войти",
+      "switchPrompt": "Ещё нет аккаунта?",
+      "switchLink": "Зарегистрироваться"
+    },
+    "register": {
+      "title": "Регистрация",
+      "description": "Создайте аккаунт, чтобы писать и читать книги",
+      "displayName": "Имя",
+      "email": "Email",
+      "password": "Пароль",
+      "submit": "Создать аккаунт",
+      "switchPrompt": "Уже есть аккаунт?",
+      "switchLink": "Войти"
+    }
+  },
+  "Errors": {
+    "fields": {
+      "required": "Обязательное поле",
+      "invalid_email": "Введите корректный email",
+      "too_short": "{min, plural, one {Не менее # символа} other {Не менее # символов}}",
+      "too_long": "{max, plural, one {Не более # символа} other {Не более # символов}}",
+      "too_small": "Не меньше {min}",
+      "too_large": "Не больше {max}",
+      "not_allowed": "Допустимые значения: {allowed}",
+      "invalid": "Некорректное значение"
+    },
+    "api": {
+      "BAD_REQUEST": "Не удалось обработать запрос",
+      "UNSUPPORTED_MEDIA_TYPE": "Не удалось обработать запрос",
+      "VALIDATION_ERROR": "Проверьте ошибки в форме",
+      "UNAUTHORIZED": "Войдите снова",
+      "INVALID_CREDENTIALS": "Неверный логин или пароль",
+      "FORBIDDEN": "Нет доступа",
+      "USER_BANNED": "Аккаунт заблокирован",
+      "PURCHASE_REQUIRED": "Этот материал доступен после покупки",
+      "NOT_FOUND": "Не найдено",
+      "CONFLICT": "Аккаунт с таким email уже существует",
+      "RATE_LIMITED": "Слишком много попыток. Попробуйте позже",
+      "INTERNAL_ERROR": "Что-то пошло не так. Попробуйте позже"
+    },
+    "retryAfter": "Слишком много попыток. Попробуйте через {seconds, plural, one {# секунду} few {# секунды} many {# секунд} other {# секунды}}",
+    "network": "Не удалось связаться с сервером. Проверьте подключение и попробуйте снова",
+    "unexpected": "Что-то пошло не так. Попробуйте позже"
   }
 }
