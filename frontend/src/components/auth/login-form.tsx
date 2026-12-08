@@ -33,7 +33,7 @@ export function LoginForm() {
   async function onSubmit(body: Values) {
     const result = await send(() => fetchClient.POST("/auth/login", { body }));
     if (!result) return;
-    setSessionUser(result.data.user);
+    await setSessionUser(result.data.user);
     form.reset();
     router.replace("/");
   }

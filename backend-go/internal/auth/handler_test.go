@@ -1,12 +1,14 @@
 package auth_test
 
 import (
+	"context"
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
 	"strings"
 	"testing"
 
+	"github.com/jackc/pgx/v5"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
@@ -18,14 +20,19 @@ import (
 const refreshPath = "/api/v1/auth"
 
 func newServer(t *testing.T) http.Handler {
-	svc, _ := newService(t)
+	srv, _ := newServerTx(t)
+	return srv
+}
+
+func newServerTx(t *testing.T) (http.Handler, pgx.Tx) {
+	svc, tx := newService(t)
 	h := auth.NewHandler(svc, auth.CookieConfig{Secure: true, RefreshPath: refreshPath})
 	mux := http.NewServeMux()
 	mux.Handle("POST /auth/register", httpx.HandleW(http.StatusCreated, h.Register))
 	mux.Handle("POST /auth/login", httpx.HandleW(http.StatusOK, h.Login))
 	mux.Handle("POST /auth/refresh", httpx.HandleW(http.StatusOK, h.Refresh))
 	mux.Handle("POST /auth/logout", httpx.HandleW(http.StatusNoContent, h.Logout))
-	return mux
+	return mux, tx
 }
 
 func postJSON(t *testing.T, h http.Handler, path, body string) *httptest.ResponseRecorder {
@@ -169,7 +176,42 @@ func TestRefreshHandler(t *testing.T) {
 		rec = postWithRefresh(t, srv, "/auth/refresh", token)
 		assert.Equal(t, http.StatusUnauthorized, rec.Code, name)
 		assert.JSONEq(t, `{"code":"UNAUTHORIZED","message":"Session is invalid or expired"}`, rec.Body.String(), name)
-		assertClearedCookies(t, rec)
+		assert.Empty(t, rec.Result().Cookies(), name)
+	}
+}
+
+func TestRefreshHandlerClearsCookies(t *testing.T) {
+	tests := []struct {
+		name  string
+		setup func(t *testing.T, tx pgx.Tx)
+		code  int
+	}{
+		{
+			name: "expired",
+			setup: func(t *testing.T, tx pgx.Tx) {
+				_, err := tx.Exec(context.Background(), "UPDATE sessions SET expires_at = now() - interval '1 minute'")
+				require.NoError(t, err)
+			},
+			code: http.StatusUnauthorized,
+		},
+		{
+			name:  "banned",
+			setup: ban("john@example.com"),
+			code:  http.StatusForbidden,
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			srv, tx := newServerTx(t)
+			rec := postJSON(t, srv, "/auth/register", `{"display_name":"John Doe","email":"john@example.com","password":"secret123"}`)
+			require.Equal(t, http.StatusCreated, rec.Code, rec.Body.String())
+			tt.setup(t, tx)
+
+			rec = postWithRefresh(t, srv, "/auth/refresh", cookieValue(rec, auth.RefreshCookie))
+			assert.Equal(t, tt.code, rec.Code)
+			assertClearedCookies(t, rec)
+		})
 	}
 }
 

@@ -20,5 +20,8 @@ export function useSession() {
 
 export function useSetSessionUser() {
   const queryClient = useQueryClient();
-  return (user: User) => queryClient.setQueryData(sessionKey, user);
+  return async (user: User) => {
+    await queryClient.cancelQueries({ queryKey: sessionKey });
+    queryClient.setQueryData(sessionKey, user);
+  };
 }

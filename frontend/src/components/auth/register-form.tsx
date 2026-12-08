@@ -36,7 +36,7 @@ export function RegisterForm() {
       fetchClient.POST("/auth/register", { body }),
     );
     if (!result) return;
-    setSessionUser(result.data.user);
+    await setSessionUser(result.data.user);
     form.reset();
     router.replace("/");
   }

@@ -6,14 +6,17 @@ import type { paths } from "./schema";
 const pending = new Map<string, Request>();
 let refreshing: Promise<boolean> | null = null;
 
+async function requestRefresh() {
+  const { response } = await fetchClient.POST("/auth/refresh");
+  if (response.ok) return true;
+  if (response.status === 401 || response.status === 403) return false;
+  throw new Error(`POST /auth/refresh failed: ${response.status}`);
+}
+
 function refreshSession() {
-  refreshing ??= fetchClient
-    .POST("/auth/refresh")
-    .then(({ response }) => response.ok)
-    .catch(() => false)
-    .finally(() => {
-      refreshing = null;
-    });
+  refreshing ??= requestRefresh().finally(() => {
+    refreshing = null;
+  });
   return refreshing;
 }
 
