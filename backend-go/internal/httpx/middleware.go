@@ -15,6 +15,17 @@ import (
 
 const RequestIDHeader = "X-Request-ID"
 
+const (
+	requestLogMessage = "request"
+	logKeyRequestID   = "request_id"
+	logKeyMethod      = "method"
+	logKeyPath        = "path"
+	logKeyIP          = "ip"
+	logKeyStatus      = "status"
+	logKeyBytes       = "bytes"
+	logKeyDuration    = "duration"
+)
+
 type Middleware func(http.Handler) http.Handler
 
 type requestIDKey struct{}
@@ -78,13 +89,13 @@ func Logger(next http.Handler) http.Handler {
 		start := time.Now()
 		rec := &statusRecorder{ResponseWriter: w, status: http.StatusOK}
 		next.ServeHTTP(rec, r)
-		slog.InfoContext(r.Context(), "request",
-			"method", r.Method,
-			"path", r.URL.Path,
-			"ip", ClientIP(r).String(),
-			"status", rec.status,
-			"bytes", rec.bytes,
-			"duration", time.Since(start),
+		slog.InfoContext(r.Context(), requestLogMessage,
+			logKeyMethod, r.Method,
+			logKeyPath, r.URL.Path,
+			logKeyIP, ClientIP(r).String(),
+			logKeyStatus, rec.status,
+			logKeyBytes, rec.bytes,
+			logKeyDuration, time.Since(start),
 		)
 	})
 }
@@ -121,7 +132,7 @@ type LogHandler struct {
 
 func (h LogHandler) Handle(ctx context.Context, r slog.Record) error {
 	if id := RequestIDFrom(ctx); id != "" {
-		r.AddAttrs(slog.String("request_id", id))
+		r.AddAttrs(slog.String(logKeyRequestID, id))
 	}
 	return h.Handler.Handle(ctx, r)
 }
