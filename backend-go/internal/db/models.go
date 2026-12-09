@@ -11,12 +11,73 @@ import (
 	"github.com/google/uuid"
 )
 
+type Book struct {
+	ID               uuid.UUID
+	PublicID         *int64
+	Title            string
+	Description      string
+	CoverKey         *string
+	Tags             []string
+	Language         string
+	OriginalLanguage *string
+	Format           string
+	Form             string
+	Status           string
+	IsPublished      bool
+	IsHidden         bool
+	IsExclusive      bool
+	Is18Plus         bool
+	IsAiGenerated    bool
+	DownloadAccess   string
+	Price            *int32
+	PublishedAt      *time.Time
+	CreatedAt        time.Time
+	UpdatedAt        time.Time
+}
+
+type BookAuthor struct {
+	BookID   uuid.UUID
+	UserID   uuid.UUID
+	Position int16
+	IsOwner  bool
+	AddedAt  time.Time
+}
+
+type BookGenre struct {
+	BookID  uuid.UUID
+	GenreID int32
+}
+
+type BookSeries struct {
+	BookID   uuid.UUID
+	SeriesID uuid.UUID
+	Number   *int32
+	Position int16
+}
+
+type Genre struct {
+	ID       int32
+	Code     string
+	ParentID *int32
+	Position int16
+}
+
 type PasswordResetToken struct {
 	TokenHash []byte
 	UserID    uuid.UUID
 	ExpiresAt time.Time
 	UsedAt    *time.Time
 	CreatedAt time.Time
+}
+
+type Series struct {
+	ID          uuid.UUID
+	OwnerID     uuid.UUID
+	Title       string
+	Description string
+	IsCompleted bool
+	CreatedAt   time.Time
+	UpdatedAt   time.Time
 }
 
 type Session struct {
