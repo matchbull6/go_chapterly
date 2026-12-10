@@ -60,6 +60,18 @@ func (q *Queries) BooksExist(ctx context.Context) (bool, error) {
 	return exists, err
 }
 
+const countCatalogBooks = `-- name: CountCatalogBooks :one
+SELECT count(*) FROM books
+WHERE is_published AND NOT is_hidden
+`
+
+func (q *Queries) CountCatalogBooks(ctx context.Context) (int64, error) {
+	row := q.db.QueryRow(ctx, countCatalogBooks)
+	var count int64
+	err := row.Scan(&count)
+	return count, err
+}
+
 const createBook = `-- name: CreateBook :one
 INSERT INTO books (title, description, tags, language, format, form, status)
 VALUES ($1, $2, $3, $4, $5, $6, $7)
@@ -89,6 +101,170 @@ func (q *Queries) CreateBook(ctx context.Context, arg CreateBookParams) (uuid.UU
 	var id uuid.UUID
 	err := row.Scan(&id)
 	return id, err
+}
+
+const listBooksAuthors = `-- name: ListBooksAuthors :many
+SELECT ba.book_id, u.id, u.username, u.display_name, u.avatar_key
+FROM book_authors ba
+JOIN users u ON u.id = ba.user_id
+WHERE ba.book_id = ANY ($1::uuid[])
+ORDER BY ba.book_id, ba.position
+`
+
+type ListBooksAuthorsRow struct {
+	BookID      uuid.UUID
+	ID          uuid.UUID
+	Username    string
+	DisplayName string
+	AvatarKey   *string
+}
+
+func (q *Queries) ListBooksAuthors(ctx context.Context, bookIds []uuid.UUID) ([]ListBooksAuthorsRow, error) {
+	rows, err := q.db.Query(ctx, listBooksAuthors, bookIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListBooksAuthorsRow{}
+	for rows.Next() {
+		var i ListBooksAuthorsRow
+		if err := rows.Scan(
+			&i.BookID,
+			&i.ID,
+			&i.Username,
+			&i.DisplayName,
+			&i.AvatarKey,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listBooksGenres = `-- name: ListBooksGenres :many
+SELECT bg.book_id, g.id, g.code, g.parent_id, g.position,
+       COALESCE(l.name, e.name, g.code)::text AS name
+FROM book_genres bg
+JOIN genres g ON g.id = bg.genre_id
+LEFT JOIN genre_names l ON l.genre_id = g.id AND l.locale = $1::text
+LEFT JOIN genre_names e ON e.genre_id = g.id AND e.locale = 'en'
+WHERE bg.book_id = ANY ($2::uuid[])
+ORDER BY bg.book_id, g.parent_id NULLS FIRST, g.position, g.id
+`
+
+type ListBooksGenresParams struct {
+	Locale  string
+	BookIds []uuid.UUID
+}
+
+type ListBooksGenresRow struct {
+	BookID   uuid.UUID
+	ID       int32
+	Code     string
+	ParentID *int32
+	Position int16
+	Name     string
+}
+
+func (q *Queries) ListBooksGenres(ctx context.Context, arg ListBooksGenresParams) ([]ListBooksGenresRow, error) {
+	rows, err := q.db.Query(ctx, listBooksGenres, arg.Locale, arg.BookIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListBooksGenresRow{}
+	for rows.Next() {
+		var i ListBooksGenresRow
+		if err := rows.Scan(
+			&i.BookID,
+			&i.ID,
+			&i.Code,
+			&i.ParentID,
+			&i.Position,
+			&i.Name,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listCatalogBooks = `-- name: ListCatalogBooks :many
+SELECT id, public_id, title, cover_key, language, format, form, status,
+       is_exclusive, is_18_plus, is_ai_generated, price, published_at, updated_at
+FROM books
+WHERE is_published AND NOT is_hidden
+ORDER BY
+  CASE WHEN $1::text = 'published_at' THEN published_at END DESC,
+  updated_at DESC,
+  id DESC
+LIMIT $3::int OFFSET $2::bigint
+`
+
+type ListCatalogBooksParams struct {
+	Sort string
+	Off  int64
+	Lim  int32
+}
+
+type ListCatalogBooksRow struct {
+	ID            uuid.UUID
+	PublicID      *int64
+	Title         string
+	CoverKey      *string
+	Language      string
+	Format        string
+	Form          string
+	Status        string
+	IsExclusive   bool
+	Is18Plus      bool
+	IsAiGenerated bool
+	Price         *int32
+	PublishedAt   *time.Time
+	UpdatedAt     time.Time
+}
+
+func (q *Queries) ListCatalogBooks(ctx context.Context, arg ListCatalogBooksParams) ([]ListCatalogBooksRow, error) {
+	rows, err := q.db.Query(ctx, listCatalogBooks, arg.Sort, arg.Off, arg.Lim)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListCatalogBooksRow{}
+	for rows.Next() {
+		var i ListCatalogBooksRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.PublicID,
+			&i.Title,
+			&i.CoverKey,
+			&i.Language,
+			&i.Format,
+			&i.Form,
+			&i.Status,
+			&i.IsExclusive,
+			&i.Is18Plus,
+			&i.IsAiGenerated,
+			&i.Price,
+			&i.PublishedAt,
+			&i.UpdatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const publishBook = `-- name: PublishBook :one

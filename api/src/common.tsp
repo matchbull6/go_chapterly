@@ -6,6 +6,14 @@ using OpenAPI;
 
 namespace Chapterly;
 
+model accessCookie is ApiKeyAuth<ApiKeyLocation.cookie, "access_token">;
+model refreshCookie is ApiKeyAuth<ApiKeyLocation.cookie, "refresh_token">;
+@extension("bearerFormat", "JWT")
+model bearerAuth {
+  type: AuthType.http;
+  scheme: "bearer";
+}
+
 enum Locale {
   ru,
   en,
@@ -132,4 +140,29 @@ model RateLimited {
 model InternalError {
   @statusCode _: 500;
   @body body: Error;
+}
+
+model PageQuery {
+  @doc("Page number, starting from 1")
+  @query
+  @minValue(1)
+  @maxValue(1000000)
+  page?: int32 = 1;
+
+  @doc("Items per page")
+  @query
+  @minValue(1)
+  @maxValue(100)
+  limit?: int32 = 20;
+}
+
+@extension("additionalProperties", false)
+model Pagination {
+  @example(1) page: int32;
+  @example(20) limit: int32;
+  @example(109) total: int64;
+
+  @doc("Total number of pages, 0 when the list is empty")
+  @example(6)
+  pages: int64;
 }

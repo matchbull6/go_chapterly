@@ -82,6 +82,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/books": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Catalog of published books */
+        get: operations["listBooks"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/genres": {
         parameters: {
             query?: never;
@@ -127,6 +144,57 @@ export interface components {
         AuthResponse: {
             user: components["schemas"]["User"];
         };
+        /** @enum {string} */
+        BookForm: "novel" | "novella" | "story" | "story_collection" | "poetry_collection";
+        /** @enum {string} */
+        BookFormat: "ebook" | "audiobook";
+        BookList: {
+            items: components["schemas"]["BookListItem"][];
+            pagination: components["schemas"]["Pagination"];
+        };
+        BookListItem: {
+            /** Format: uuid */
+            id: string;
+            /**
+             * Format: int64
+             * @description Short number for URLs: `/books/686849`
+             * @example 686849
+             */
+            public_id: number;
+            /** @example Pride and Prejudice */
+            title: string;
+            cover: string | null;
+            /** @description In `position` order */
+            authors: components["schemas"]["UserShort"][];
+            genres: components["schemas"]["Genre"][];
+            /**
+             * @description ISO 639-1 code of the book text
+             * @example en
+             */
+            language: string;
+            format: components["schemas"]["BookFormat"];
+            form: components["schemas"]["BookForm"];
+            status: components["schemas"]["BookStatus"];
+            is_exclusive: boolean;
+            is_18_plus: boolean;
+            is_ai_generated: boolean;
+            /**
+             * Format: int32
+             * @description In minor units (kopecks, cents); `null` for free books
+             */
+            price: number | null;
+            /**
+             * Format: date-time
+             * @description First publication
+             */
+            published_at: string;
+            /** Format: date-time */
+            updated_at: string;
+        };
+        /** @enum {string} */
+        BookSort: "updated_at" | "published_at";
+        /** @enum {string} */
+        BookStatus: "in_progress" | "completed" | "paused";
         Error: {
             code: components["schemas"]["ErrorCode"];
             /** @description English text for logs and debugging; clients show a translation of `code` */
@@ -197,6 +265,29 @@ export interface components {
             /** @example secret123 */
             password: string;
         };
+        Pagination: {
+            /**
+             * Format: int32
+             * @example 1
+             */
+            page: number;
+            /**
+             * Format: int32
+             * @example 20
+             */
+            limit: number;
+            /**
+             * Format: int64
+             * @example 109
+             */
+            total: number;
+            /**
+             * Format: int64
+             * @description Total number of pages, 0 when the list is empty
+             * @example 6
+             */
+            pages: number;
+        };
         RefreshResponse: {
             /**
              * Format: date-time
@@ -235,9 +326,23 @@ export interface components {
             /** Format: date-time */
             created_at: string;
         };
+        UserShort: {
+            /** Format: uuid */
+            id: string;
+            /** @example jane_austen */
+            username: string;
+            /** @example Jane Austen */
+            display_name: string;
+            avatar: string | null;
+        };
     };
     responses: never;
-    parameters: never;
+    parameters: {
+        /** @description Items per page */
+        "PageQuery.limit": number;
+        /** @description Page number, starting from 1 */
+        "PageQuery.page": number;
+    };
     requestBodies: never;
     headers: never;
     pathItems: never;
@@ -478,6 +583,53 @@ export interface operations {
                 headers: {
                     /** @description Seconds to wait before retrying */
                     "Retry-After": number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unexpected server error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    listBooks: {
+        parameters: {
+            query?: {
+                /** @description Page number, starting from 1 */
+                page?: components["parameters"]["PageQuery.page"];
+                /** @description Items per page */
+                limit?: components["parameters"]["PageQuery.limit"];
+                /** @description Newest first: `updated_at` — recently updated, `published_at` — recently published */
+                sort?: components["schemas"]["BookSort"];
+                /** @description Language of genre names */
+                locale?: components["schemas"]["Locale"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Page of published books */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BookList"];
+                };
+            };
+            /** @description Request failed validation */
+            422: {
+                headers: {
                     [name: string]: unknown;
                 };
                 content: {

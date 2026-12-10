@@ -5,6 +5,7 @@ import "./src/common.tsp";
 import "./src/auth.tsp";
 import "./src/users.tsp";
 import "./src/genres.tsp";
+import "./src/books.tsp";
 
 using Http;
 using OpenAPI;
@@ -24,14 +25,7 @@ using OpenAPI;
 @server("/api/v1")
 @tagMetadata("users", #{ description: "Current user" })
 @tagMetadata("genres", #{ description: "Genre dictionary" })
+@tagMetadata("books", #{ description: "Book catalog" })
 @tagMetadata("auth", #{ description: "Registration, login and sessions" })
 @useAuth(accessCookie | bearerAuth)
 namespace Chapterly;
-
-model accessCookie is ApiKeyAuth<ApiKeyLocation.cookie, "access_token">;
-model refreshCookie is ApiKeyAuth<ApiKeyLocation.cookie, "refresh_token">;
-@extension("bearerFormat", "JWT")
-model bearerAuth {
-  type: AuthType.http;
-  scheme: "bearer";
-}
