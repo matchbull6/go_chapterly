@@ -53,12 +53,33 @@ func TestLoad(t *testing.T) {
 		WHERE b.title = 'Белые ночи'`).Scan(&owner, &username, &email, &format, &authors))
 	assert.Equal(t, "Fyodor Dostoyevsky", owner)
 	assert.Equal(t, "fyodor_dostoyevsky", username)
-	assert.Equal(t, "fyodor_dostoyevsky@example.com", email)
+	assert.Equal(t, "fyodor_dostoyevsky@demo.invalid", email)
 	assert.Equal(t, "audiobook", format)
 	assert.Equal(t, 2, authors)
 
 	_, err = demo.Load(ctx, tx, books, rand.New(rand.NewPCG(1, 2)), now)
 	require.ErrorIs(t, err, demo.ErrBooksExist)
+}
+
+func TestLoadReusesDemoAuthors(t *testing.T) {
+	ctx := context.Background()
+	tx := testdb.Tx(t)
+	_, err := genres.Seed(ctx, tx)
+	require.NoError(t, err)
+
+	_, err = demo.Load(ctx, tx, books, rand.New(rand.NewPCG(1, 2)), time.Now())
+	require.NoError(t, err)
+	_, err = tx.Exec(ctx, "DELETE FROM books")
+	require.NoError(t, err)
+
+	res, err := demo.Load(ctx, tx, books, rand.New(rand.NewPCG(1, 2)), time.Now())
+	require.NoError(t, err)
+	assert.Equal(t, demo.Result{Authors: 2, Books: 3}, res)
+
+	var demoUsers int
+	require.NoError(t, tx.QueryRow(ctx,
+		"SELECT count(*) FROM users WHERE email LIKE '%' || $1", demo.EmailDomain).Scan(&demoUsers))
+	assert.Equal(t, 2, demoUsers)
 }
 
 func TestLoadRequiresGenres(t *testing.T) {

@@ -109,3 +109,46 @@ func TestFetchRetries(t *testing.T) {
 		})
 	}
 }
+
+func TestFetchStaysOnBaseHost(t *testing.T) {
+	foreignCalls := 0
+	foreign := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		foreignCalls++
+		_, _ = fmt.Fprint(w, `{"next": null, "results": []}`)
+	}))
+	defer foreign.Close()
+
+	tests := []struct {
+		name    string
+		handler http.HandlerFunc
+		err     string
+	}{
+		{
+			name: "next page on another host",
+			handler: func(w http.ResponseWriter, _ *http.Request) {
+				_, _ = fmt.Fprintf(w, `{"next": %q, "results": []}`, foreign.URL+"/books/?page=2")
+			},
+			err: "next page outside",
+		},
+		{
+			name: "redirect to another host",
+			handler: func(w http.ResponseWriter, r *http.Request) {
+				http.Redirect(w, r, foreign.URL+"/books/", http.StatusFound)
+			},
+			err: "redirect to foreign host",
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			foreignCalls = 0
+			server := httptest.NewServer(tt.handler)
+			defer server.Close()
+
+			client := demo.Client{HTTP: server.Client(), BaseURL: server.URL + "/books/"}
+			_, err := client.Fetch(context.Background(), "en", 10)
+			require.ErrorContains(t, err, tt.err)
+			assert.Zero(t, foreignCalls)
+		})
+	}
+}

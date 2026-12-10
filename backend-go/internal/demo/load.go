@@ -25,6 +25,8 @@ var (
 	notSlugChars = regexp.MustCompile(`[^a-z0-9]+`)
 )
 
+const EmailDomain = "@demo.invalid"
+
 const (
 	maxGenres     = 3
 	publishWindow = 365 * 24 * time.Hour
@@ -125,16 +127,16 @@ func (l *loader) user(ctx context.Context, name string) (uuid.UUID, error) {
 		return id, nil
 	}
 	username := l.username(name)
-	user, err := l.q.CreateUser(ctx, db.CreateUserParams{
+	id, err := l.q.UpsertDemoUser(ctx, db.UpsertDemoUserParams{
 		Username:    username,
 		DisplayName: name,
-		Email:       username + "@example.com",
+		Email:       username + EmailDomain,
 	})
 	if err != nil {
 		return uuid.Nil, err
 	}
-	l.users[name] = user.ID
-	return user.ID, nil
+	l.users[name] = id
+	return id, nil
 }
 
 func (l *loader) username(name string) string {
