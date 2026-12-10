@@ -7,6 +7,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/matchbull6/go_chapterly/backend-go/internal/auth"
+	"github.com/matchbull6/go_chapterly/backend-go/internal/books"
 	"github.com/matchbull6/go_chapterly/backend-go/internal/config"
 	"github.com/matchbull6/go_chapterly/backend-go/internal/genres"
 	"github.com/matchbull6/go_chapterly/backend-go/internal/health"
@@ -17,7 +18,7 @@ import (
 
 const apiPrefix = "/api/v1"
 
-func routes(cfg config.Config, pool *pgxpool.Pool, authSvc *auth.Service, authH *auth.Handler, usersH *users.Handler, genresH *genres.Handler) http.Handler {
+func routes(cfg config.Config, pool *pgxpool.Pool, authSvc *auth.Service, authH *auth.Handler, usersH *users.Handler, genresH *genres.Handler, booksH *books.Handler) http.Handler {
 	registerLimit := httpx.NewRateLimiter(10*time.Minute, 3)
 	loginLimit := httpx.NewRateLimiter(6*time.Second, 5)
 
@@ -28,6 +29,7 @@ func routes(cfg config.Config, pool *pgxpool.Pool, authSvc *auth.Service, authH 
 	api.Handle("POST /auth/logout", httpx.HandleW(http.StatusNoContent, authH.Logout))
 	api.Handle("GET /users/me", identity.Require(httpx.Handle(http.StatusOK, usersH.Me)))
 	api.Handle("GET /genres", httpx.Handle(http.StatusOK, genresH.List))
+	api.Handle("GET /books", httpx.Handle(http.StatusOK, booksH.List))
 
 	mux := http.NewServeMux()
 	mux.Handle("GET /health", health.Handler(pool))

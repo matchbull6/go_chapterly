@@ -3,16 +3,10 @@ package genres
 import (
 	"fmt"
 	"net/http"
-	"slices"
 
-	"github.com/matchbull6/go_chapterly/backend-go/internal/apperr"
 	"github.com/matchbull6/go_chapterly/backend-go/internal/db"
 	"github.com/matchbull6/go_chapterly/backend-go/internal/httpx"
 )
-
-var locales = []string{"ru", "en"}
-
-const defaultLocale = "en"
 
 type Response struct {
 	ID       int32  `json:"id"`
@@ -31,12 +25,9 @@ func NewHandler(q *db.Queries) *Handler {
 }
 
 func (h *Handler) List(r *http.Request, _ httpx.Empty) ([]Response, error) {
-	locale := r.URL.Query().Get("locale")
-	if locale == "" {
-		locale = defaultLocale
-	}
-	if !slices.Contains(locales, locale) {
-		return nil, apperr.Invalid("locale", apperr.FieldNotAllowed(locales))
+	locale, err := httpx.ParseLocale(r)
+	if err != nil {
+		return nil, err
 	}
 
 	rows, err := h.q.ListGenres(r.Context(), locale)

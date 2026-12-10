@@ -1,5 +1,6 @@
 import "@typespec/http";
 import "@typespec/openapi";
+import "./common.tsp";
 
 using Http;
 using OpenAPI;

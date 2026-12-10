@@ -16,6 +16,7 @@ import (
 	"github.com/joho/godotenv"
 
 	"github.com/matchbull6/go_chapterly/backend-go/internal/auth"
+	"github.com/matchbull6/go_chapterly/backend-go/internal/books"
 	"github.com/matchbull6/go_chapterly/backend-go/internal/config"
 	"github.com/matchbull6/go_chapterly/backend-go/internal/db"
 	"github.com/matchbull6/go_chapterly/backend-go/internal/genres"
@@ -84,6 +85,7 @@ func run() error {
 	})
 	usersH := users.NewHandler(db.New(pool))
 	genresH := genres.NewHandler(db.New(pool))
+	booksH := books.NewHandler(db.New(pool))
 
 	workerCtx, cancelWorkers := context.WithCancel(ctx)
 	var workers sync.WaitGroup
@@ -94,7 +96,7 @@ func run() error {
 	})
 
 	srv := &http.Server{
-		Handler:           routes(cfg, pool, authSvc, authH, usersH, genresH),
+		Handler:           routes(cfg, pool, authSvc, authH, usersH, genresH, booksH),
 		ReadHeaderTimeout: 5 * time.Second,
 		ReadTimeout:       15 * time.Second,
 		WriteTimeout:      writeTimeout,

@@ -14,6 +14,8 @@ info:
 tags:
   - name: auth
     description: Registration, login and sessions
+  - name: books
+    description: Book catalog
   - name: genres
     description: Genre dictionary
   - name: users
@@ -240,6 +242,54 @@ paths:
               $ref: '#/components/schemas/RegisterRequest'
       security:
         - {}
+  /books:
+    get:
+      operationId: listBooks
+      summary: Catalog of published books
+      parameters:
+        - $ref: '#/components/parameters/PageQuery.page'
+        - $ref: '#/components/parameters/PageQuery.limit'
+        - name: sort
+          in: query
+          required: false
+          description: 'Newest first: `updated_at` — recently updated, `published_at` — recently published'
+          schema:
+            allOf:
+              - $ref: '#/components/schemas/BookSort'
+            default: updated_at
+          explode: false
+        - name: locale
+          in: query
+          required: false
+          description: Language of genre names
+          schema:
+            allOf:
+              - $ref: '#/components/schemas/Locale'
+            default: en
+          explode: false
+      responses:
+        '200':
+          description: Page of published books
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BookList'
+        '422':
+          description: Request failed validation
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          description: Unexpected server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      tags:
+        - books
+      security:
+        - {}
   /genres:
     get:
       operationId: listGenres
@@ -312,6 +362,31 @@ security:
   - accessCookie: []
   - bearerAuth: []
 components:
+  parameters:
+    PageQuery.limit:
+      name: limit
+      in: query
+      required: false
+      description: Items per page
+      schema:
+        type: integer
+        format: int32
+        minimum: 1
+        maximum: 100
+        default: 20
+      explode: false
+    PageQuery.page:
+      name: page
+      in: query
+      required: false
+      description: Page number, starting from 1
+      schema:
+        type: integer
+        format: int32
+        minimum: 1
+        maximum: 1000000
+        default: 1
+      explode: false
   schemas:
     AuthResponse:
       type: object
@@ -321,6 +396,115 @@ components:
         user:
           $ref: '#/components/schemas/User'
       additionalProperties: false
+    BookForm:
+      type: string
+      enum:
+        - novel
+        - novella
+        - story
+        - story_collection
+        - poetry_collection
+    BookFormat:
+      type: string
+      enum:
+        - ebook
+        - audiobook
+    BookList:
+      type: object
+      required:
+        - items
+        - pagination
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/BookListItem'
+        pagination:
+          $ref: '#/components/schemas/Pagination'
+      additionalProperties: false
+    BookListItem:
+      type: object
+      required:
+        - id
+        - public_id
+        - title
+        - cover
+        - authors
+        - genres
+        - language
+        - format
+        - form
+        - status
+        - is_exclusive
+        - is_18_plus
+        - is_ai_generated
+        - price
+        - published_at
+        - updated_at
+      properties:
+        id:
+          type: string
+          format: uuid
+        public_id:
+          type: integer
+          format: int64
+          description: 'Short number for URLs: `/books/686849`'
+          example: 686849
+        title:
+          type: string
+          example: Pride and Prejudice
+        cover:
+          type: string
+          nullable: true
+        authors:
+          type: array
+          items:
+            $ref: '#/components/schemas/UserShort'
+          description: In `position` order
+        genres:
+          type: array
+          items:
+            $ref: '#/components/schemas/Genre'
+        language:
+          type: string
+          description: ISO 639-1 code of the book text
+          example: en
+        format:
+          $ref: '#/components/schemas/BookFormat'
+        form:
+          $ref: '#/components/schemas/BookForm'
+        status:
+          $ref: '#/components/schemas/BookStatus'
+        is_exclusive:
+          type: boolean
+        is_18_plus:
+          type: boolean
+        is_ai_generated:
+          type: boolean
+        price:
+          type: integer
+          format: int32
+          nullable: true
+          description: In minor units (kopecks, cents); `null` for free books
+        published_at:
+          type: string
+          format: date-time
+          description: First publication
+        updated_at:
+          type: string
+          format: date-time
+      additionalProperties: false
+    BookSort:
+      type: string
+      enum:
+        - updated_at
+        - published_at
+    BookStatus:
+      type: string
+      enum:
+        - in_progress
+        - completed
+        - paused
     Error:
       type: object
       required:
@@ -450,6 +634,32 @@ components:
           maxLength: 128
           example: secret123
       additionalProperties: false
+    Pagination:
+      type: object
+      required:
+        - page
+        - limit
+        - total
+        - pages
+      properties:
+        page:
+          type: integer
+          format: int32
+          example: 1
+        limit:
+          type: integer
+          format: int32
+          example: 20
+        total:
+          type: integer
+          format: int64
+          example: 109
+        pages:
+          type: integer
+          format: int64
+          description: Total number of pages, 0 when the list is empty
+          example: 6
+      additionalProperties: false
     RefreshResponse:
       type: object
       required:
@@ -524,6 +734,27 @@ components:
         created_at:
           type: string
           format: date-time
+      additionalProperties: false
+    UserShort:
+      type: object
+      required:
+        - id
+        - username
+        - display_name
+        - avatar
+      properties:
+        id:
+          type: string
+          format: uuid
+        username:
+          type: string
+          example: jane_austen
+        display_name:
+          type: string
+          example: Jane Austen
+        avatar:
+          type: string
+          nullable: true
       additionalProperties: false
   securitySchemes:
     accessCookie:
