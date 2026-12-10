@@ -77,5 +77,42 @@
     "retryAfter": "Слишком много попыток. Попробуйте через {seconds, plural, one {# секунду} few {# секунды} many {# секунд} other {# секунды}}",
     "network": "Не удалось связаться с сервером. Проверьте подключение и попробуйте снова",
     "unexpected": "Что-то пошло не так. Попробуйте позже"
+  },
+  "SiteHeader": {
+    "catalog": "Книги"
+  },
+  "Catalog": {
+    "title": "Книги",
+    "sort": {
+      "label": "Сортировка",
+      "updated_at": "Обновлённые",
+      "published_at": "Новинки"
+    },
+    "empty": "Книг пока нет",
+    "emptyPage": "На этой странице книг нет",
+    "firstPage": "На первую страницу",
+    "updated": "Обновлено {date}",
+    "pagination": {
+      "label": "Страницы",
+      "previous": "Назад",
+      "next": "Вперёд",
+      "page": "Страница {page} из {pages}"
+    }
+  },
+  "BookForm": {
+    "novel": "Роман",
+    "novella": "Повесть",
+    "story": "Рассказ",
+    "story_collection": "Сборник рассказов",
+    "poetry_collection": "Сборник поэзии"
+  },
+  "BookFormat": {
+    "ebook": "Электронная книга",
+    "audiobook": "Аудиокнига"
+  },
+  "BookStatus": {
+    "in_progress": "В процессе",
+    "completed": "Завершена",
+    "paused": "Заморожена"
   }
 }
