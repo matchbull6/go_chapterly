@@ -103,6 +103,67 @@ func (q *Queries) CreateBook(ctx context.Context, arg CreateBookParams) (uuid.UU
 	return id, err
 }
 
+const getCatalogBook = `-- name: GetCatalogBook :one
+SELECT id, public_id, title, description, cover_key, tags, language, original_language,
+       format, form, status, is_exclusive, is_18_plus, is_ai_generated, download_access,
+       price, published_at, updated_at
+FROM books
+WHERE (id = $1 OR public_id = $2)
+  AND is_published AND NOT is_hidden
+`
+
+type GetCatalogBookParams struct {
+	ID       *uuid.UUID
+	PublicID *int64
+}
+
+type GetCatalogBookRow struct {
+	ID               uuid.UUID
+	PublicID         *int64
+	Title            string
+	Description      string
+	CoverKey         *string
+	Tags             []string
+	Language         string
+	OriginalLanguage *string
+	Format           string
+	Form             string
+	Status           string
+	IsExclusive      bool
+	Is18Plus         bool
+	IsAiGenerated    bool
+	DownloadAccess   string
+	Price            *int32
+	PublishedAt      *time.Time
+	UpdatedAt        time.Time
+}
+
+func (q *Queries) GetCatalogBook(ctx context.Context, arg GetCatalogBookParams) (GetCatalogBookRow, error) {
+	row := q.db.QueryRow(ctx, getCatalogBook, arg.ID, arg.PublicID)
+	var i GetCatalogBookRow
+	err := row.Scan(
+		&i.ID,
+		&i.PublicID,
+		&i.Title,
+		&i.Description,
+		&i.CoverKey,
+		&i.Tags,
+		&i.Language,
+		&i.OriginalLanguage,
+		&i.Format,
+		&i.Form,
+		&i.Status,
+		&i.IsExclusive,
+		&i.Is18Plus,
+		&i.IsAiGenerated,
+		&i.DownloadAccess,
+		&i.Price,
+		&i.PublishedAt,
+		&i.UpdatedAt,
+	)
+	return i, err
+}
+
 const listBooksAuthors = `-- name: ListBooksAuthors :many
 SELECT ba.book_id, u.id, u.username, u.display_name, u.avatar_key
 FROM book_authors ba

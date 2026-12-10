@@ -99,6 +99,11 @@
       "page": "Page {page} of {pages}"
     }
   },
+  "Book": {
+    "originalLanguage": "Original language: {language}",
+    "published": "Published",
+    "updated": "Updated"
+  },
   "BookForm": {
     "novel": "Novel",
     "novella": "Novella",

@@ -76,6 +76,29 @@ model BookListItem {
   updated_at: utcDateTime;
 }
 
+enum DownloadAccess {
+  all,
+  none,
+}
+
+@extension("additionalProperties", false)
+model Book {
+  ...BookListItem;
+  description: string;
+  tags: string[];
+
+  @doc("ISO 639-1 code of the original for translations, otherwise `null`")
+  original_language: string | null;
+
+  download_access: DownloadAccess;
+}
+
+@doc("Published book")
+model GetBookOk {
+  @statusCode _: 200;
+  @body body: Book;
+}
+
 @extension("additionalProperties", false)
 model BookList {
   items: BookListItem[];
@@ -106,4 +129,19 @@ namespace Books {
     @query
     locale?: Locale = Locale.en,
   ): ListBooksOk | ValidationError | InternalError;
+
+  @summary("Published book")
+  @get
+  @route("/{id}")
+  @useAuth(NoAuth)
+  @operationId("getBook")
+  op getBook(
+    @doc("`public_id` or UUID. Clients redirect UUID addresses to `/books/{public_id}`")
+    @path
+    id: string,
+
+    @doc("Language of genre names")
+    @query
+    locale?: Locale = Locale.en,
+  ): GetBookOk | ValidationError | NotFound | InternalError;
 }

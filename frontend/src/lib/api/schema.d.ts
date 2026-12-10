@@ -99,6 +99,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/books/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Published book */
+        get: operations["getBook"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/genres": {
         parameters: {
             query?: never;
@@ -143,6 +160,50 @@ export interface components {
     schemas: {
         AuthResponse: {
             user: components["schemas"]["User"];
+        };
+        Book: {
+            /** Format: uuid */
+            id: string;
+            /**
+             * Format: int64
+             * @description Short number for URLs: `/books/686849`
+             * @example 686849
+             */
+            public_id: number;
+            /** @example Pride and Prejudice */
+            title: string;
+            cover: string | null;
+            /** @description In `position` order */
+            authors: components["schemas"]["UserShort"][];
+            genres: components["schemas"]["Genre"][];
+            /**
+             * @description ISO 639-1 code of the book text
+             * @example en
+             */
+            language: string;
+            format: components["schemas"]["BookFormat"];
+            form: components["schemas"]["BookForm"];
+            status: components["schemas"]["BookStatus"];
+            is_exclusive: boolean;
+            is_18_plus: boolean;
+            is_ai_generated: boolean;
+            /**
+             * Format: int32
+             * @description In minor units (kopecks, cents); `null` for free books
+             */
+            price: number | null;
+            /**
+             * Format: date-time
+             * @description First publication
+             */
+            published_at: string;
+            /** Format: date-time */
+            updated_at: string;
+            description: string;
+            tags: string[];
+            /** @description ISO 639-1 code of the original for translations, otherwise `null` */
+            original_language: string | null;
+            download_access: components["schemas"]["DownloadAccess"];
         };
         /** @enum {string} */
         BookForm: "novel" | "novella" | "story" | "story_collection" | "poetry_collection";
@@ -195,6 +256,8 @@ export interface components {
         BookSort: "updated_at" | "published_at";
         /** @enum {string} */
         BookStatus: "in_progress" | "completed" | "paused";
+        /** @enum {string} */
+        DownloadAccess: "all" | "none";
         Error: {
             code: components["schemas"]["ErrorCode"];
             /** @description English text for logs and debugging; clients show a translation of `code` */
@@ -625,6 +688,59 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["BookList"];
+                };
+            };
+            /** @description Request failed validation */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unexpected server error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    getBook: {
+        parameters: {
+            query?: {
+                /** @description Language of genre names */
+                locale?: components["schemas"]["Locale"];
+            };
+            header?: never;
+            path: {
+                /** @description `public_id` or UUID. Clients redirect UUID addresses to `/books/{public_id}` */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Published book */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Book"];
+                };
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
                 };
             };
             /** @description Request failed validation */

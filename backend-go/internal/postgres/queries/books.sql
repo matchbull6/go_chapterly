@@ -38,6 +38,14 @@ ORDER BY
   id DESC
 LIMIT @lim::int OFFSET @off::bigint;
 
+-- name: GetCatalogBook :one
+SELECT id, public_id, title, description, cover_key, tags, language, original_language,
+       format, form, status, is_exclusive, is_18_plus, is_ai_generated, download_access,
+       price, published_at, updated_at
+FROM books
+WHERE (id = sqlc.narg(id) OR public_id = sqlc.narg(public_id))
+  AND is_published AND NOT is_hidden;
+
 -- name: ListBooksAuthors :many
 SELECT ba.book_id, u.id, u.username, u.display_name, u.avatar_key
 FROM book_authors ba

@@ -2,7 +2,7 @@
 
 import { Languages } from "lucide-react";
 import { type Locale, useLocale, useTranslations } from "next-intl";
-import { useTransition } from "react";
+import { Suspense, useTransition } from "react";
 
 import { Button } from "@/components/ui/button";
 import {
@@ -21,6 +21,24 @@ const localeNames: Record<Locale, string> = {
 };
 
 export function LocaleSwitcher() {
+  return (
+    <Suspense fallback={<SwitcherFallback />}>
+      <Switcher />
+    </Suspense>
+  );
+}
+
+function SwitcherFallback() {
+  const t = useTranslations("LocaleSwitcher");
+
+  return (
+    <Button variant="ghost" size="icon" aria-label={t("label")} disabled>
+      <Languages />
+    </Button>
+  );
+}
+
+function Switcher() {
   const t = useTranslations("LocaleSwitcher");
   const locale = useLocale();
   const router = useRouter();

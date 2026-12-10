@@ -4,10 +4,13 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"strconv"
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
 
+	"github.com/matchbull6/go_chapterly/backend-go/internal/apperr"
 	"github.com/matchbull6/go_chapterly/backend-go/internal/db"
 	"github.com/matchbull6/go_chapterly/backend-go/internal/genres"
 	"github.com/matchbull6/go_chapterly/backend-go/internal/httpx"
@@ -41,6 +44,14 @@ type ListItem struct {
 	Price         *int32            `json:"price"`
 	PublishedAt   time.Time         `json:"published_at"`
 	UpdatedAt     time.Time         `json:"updated_at"`
+}
+
+type Book struct {
+	ListItem
+	Description      string   `json:"description"`
+	Tags             []string `json:"tags"`
+	OriginalLanguage *string  `json:"original_language"`
+	DownloadAccess   string   `json:"download_access"`
 }
 
 type ListResponse struct {
@@ -121,6 +132,72 @@ func (h *Handler) List(r *http.Request, _ httpx.Empty) (ListResponse, error) {
 		}
 	}
 	return ListResponse{Items: items, Pagination: page.Pagination(total)}, nil
+}
+
+var errNotFound = apperr.New(apperr.NotFound, "Book not found")
+
+func (h *Handler) Get(r *http.Request, _ httpx.Empty) (Book, error) {
+	params, ok := bookRef(r.PathValue("id"))
+	if !ok {
+		return Book{}, errNotFound
+	}
+	locale, err := httpx.ParseLocale(r)
+	if err != nil {
+		return Book{}, err
+	}
+
+	b, err := h.q.GetCatalogBook(r.Context(), params)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return Book{}, errNotFound
+	}
+	if err != nil {
+		return Book{}, fmt.Errorf("get book: %w", err)
+	}
+	if b.PublicID == nil || b.PublishedAt == nil {
+		return Book{}, errors.New("published book without public id or publish date")
+	}
+
+	ids := []uuid.UUID{b.ID}
+	authors, err := h.authors(r, ids)
+	if err != nil {
+		return Book{}, err
+	}
+	bookGenres, err := h.genres(r, ids, locale)
+	if err != nil {
+		return Book{}, err
+	}
+
+	return Book{
+		ID:               b.ID.String(),
+		PublicID:         *b.PublicID,
+		Title:            b.Title,
+		Authors:          nonNil(authors[b.ID]),
+		Genres:           nonNil(bookGenres[b.ID]),
+		Language:         b.Language,
+		Format:           b.Format,
+		Form:             b.Form,
+		Status:           b.Status,
+		IsExclusive:      b.IsExclusive,
+		Is18Plus:         b.Is18Plus,
+		IsAIGenerated:    b.IsAiGenerated,
+		Price:            b.Price,
+		PublishedAt:      b.PublishedAt.UTC(),
+		UpdatedAt:        b.UpdatedAt.UTC(),
+		Description:      b.Description,
+		Tags:             b.Tags,
+		OriginalLanguage: b.OriginalLanguage,
+		DownloadAccess:   b.DownloadAccess,
+	}, nil
+}
+
+func bookRef(id string) (db.GetCatalogBookParams, bool) {
+	if publicID, err := strconv.ParseInt(id, 10, 64); err == nil {
+		return db.GetCatalogBookParams{PublicID: &publicID}, publicID > 0
+	}
+	if bookID, err := uuid.Parse(id); err == nil && len(id) == 36 {
+		return db.GetCatalogBookParams{ID: &bookID}, true
+	}
+	return db.GetCatalogBookParams{}, false
 }
 
 func (h *Handler) authors(r *http.Request, ids []uuid.UUID) (map[uuid.UUID][]Author, error) {

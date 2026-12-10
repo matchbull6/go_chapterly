@@ -102,6 +102,13 @@ model Forbidden {
 }
 
 @error
+@doc("Not found")
+model NotFound {
+  @statusCode _: 404;
+  @body body: Error;
+}
+
+@error
 @doc("Email is taken")
 model Conflict {
   @statusCode _: 409;

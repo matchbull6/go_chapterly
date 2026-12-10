@@ -290,6 +290,55 @@ paths:
         - books
       security:
         - {}
+  /books/{id}:
+    get:
+      operationId: getBook
+      summary: Published book
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: '`public_id` or UUID. Clients redirect UUID addresses to `/books/{public_id}`'
+          schema:
+            type: string
+        - name: locale
+          in: query
+          required: false
+          description: Language of genre names
+          schema:
+            allOf:
+              - $ref: '#/components/schemas/Locale'
+            default: en
+          explode: false
+      responses:
+        '200':
+          description: Published book
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Book'
+        '404':
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '422':
+          description: Request failed validation
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          description: Unexpected server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      tags:
+        - books
+      security:
+        - {}
   /genres:
     get:
       operationId: listGenres
@@ -395,6 +444,94 @@ components:
       properties:
         user:
           $ref: '#/components/schemas/User'
+      additionalProperties: false
+    Book:
+      type: object
+      required:
+        - id
+        - public_id
+        - title
+        - cover
+        - authors
+        - genres
+        - language
+        - format
+        - form
+        - status
+        - is_exclusive
+        - is_18_plus
+        - is_ai_generated
+        - price
+        - published_at
+        - updated_at
+        - description
+        - tags
+        - original_language
+        - download_access
+      properties:
+        id:
+          type: string
+          format: uuid
+        public_id:
+          type: integer
+          format: int64
+          description: 'Short number for URLs: `/books/686849`'
+          example: 686849
+        title:
+          type: string
+          example: Pride and Prejudice
+        cover:
+          type: string
+          nullable: true
+        authors:
+          type: array
+          items:
+            $ref: '#/components/schemas/UserShort'
+          description: In `position` order
+        genres:
+          type: array
+          items:
+            $ref: '#/components/schemas/Genre'
+        language:
+          type: string
+          description: ISO 639-1 code of the book text
+          example: en
+        format:
+          $ref: '#/components/schemas/BookFormat'
+        form:
+          $ref: '#/components/schemas/BookForm'
+        status:
+          $ref: '#/components/schemas/BookStatus'
+        is_exclusive:
+          type: boolean
+        is_18_plus:
+          type: boolean
+        is_ai_generated:
+          type: boolean
+        price:
+          type: integer
+          format: int32
+          nullable: true
+          description: In minor units (kopecks, cents); `null` for free books
+        published_at:
+          type: string
+          format: date-time
+          description: First publication
+        updated_at:
+          type: string
+          format: date-time
+        description:
+          type: string
+        tags:
+          type: array
+          items:
+            type: string
+        original_language:
+          type: string
+          nullable: true
+          description: ISO 639-1 code of the original for translations, otherwise `null`
+        download_access:
+          $ref: '#/components/schemas/DownloadAccess'
       additionalProperties: false
     BookForm:
       type: string
@@ -505,6 +642,11 @@ components:
         - in_progress
         - completed
         - paused
+    DownloadAccess:
+      type: string
+      enum:
+        - all
+        - none
     Error:
       type: object
       required:

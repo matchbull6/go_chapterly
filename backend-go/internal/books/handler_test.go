@@ -5,6 +5,8 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"strconv"
+	"strings"
 	"testing"
 	"time"
 
@@ -152,4 +154,80 @@ func TestList(t *testing.T) {
 		assert.Equal(t, http.StatusUnprocessableEntity, rec.Code, query)
 		assert.JSONEq(t, `{"code": "VALIDATION_ERROR", "message": "Validation failed", "fields": `+field+`}`, rec.Body.String(), query)
 	}
+}
+
+func TestGet(t *testing.T) {
+	ctx := context.Background()
+	tx := testdb.Tx(t)
+	_, err := genres.Seed(ctx, tx)
+	require.NoError(t, err)
+	f := fixture{t: t, ctx: ctx, tx: tx, q: db.New(tx), now: time.Now()}
+
+	jane, leo := f.user("jane"), f.user("leo")
+	published := f.book("Published", []uuid.UUID{leo, jane}, []string{"fantasy", "dark_fantasy"}, 3)
+	_, err = tx.Exec(ctx, "UPDATE books SET description = 'About', tags = '{magic}', original_language = 'fr' WHERE id = $1", published)
+	require.NoError(t, err)
+	draft := f.book("Draft", []uuid.UUID{jane}, nil, -1)
+	hidden := f.book("Hidden", []uuid.UUID{jane}, nil, 2)
+	_, err = tx.Exec(ctx, "UPDATE books SET is_hidden = true WHERE id = $1", hidden)
+	require.NoError(t, err)
+
+	var publicID, hiddenPublicID int64
+	require.NoError(t, tx.QueryRow(ctx, "SELECT public_id FROM books WHERE id = $1", published).Scan(&publicID))
+	require.NoError(t, tx.QueryRow(ctx, "SELECT public_id FROM books WHERE id = $1", hidden).Scan(&hiddenPublicID))
+
+	mux := http.NewServeMux()
+	mux.Handle("GET /books/{id}", httpx.Handle(http.StatusOK, books.NewHandler(db.New(tx)).Get))
+	get := func(path string) *httptest.ResponseRecorder {
+		req := httptest.NewRequest(http.MethodGet, "/books/"+path, nil)
+		rec := httptest.NewRecorder()
+		mux.ServeHTTP(rec, req)
+		apitest.Check(t, req, rec)
+		return rec
+	}
+
+	type book struct {
+		item
+		Description      string   `json:"description"`
+		Tags             []string `json:"tags"`
+		OriginalLanguage *string  `json:"original_language"`
+		DownloadAccess   string   `json:"download_access"`
+	}
+	for _, path := range []string{strconv.FormatInt(publicID, 10), published.String()} {
+		rec := get(path + "?locale=ru")
+		require.Equal(t, http.StatusOK, rec.Code, rec.Body.String())
+		var b book
+		require.NoError(t, json.Unmarshal(rec.Body.Bytes(), &b))
+		assert.Equal(t, published.String(), b.ID, path)
+		assert.Equal(t, publicID, b.PublicID, path)
+		assert.Equal(t, "Published", b.Title, path)
+		assert.Equal(t, "About", b.Description, path)
+		assert.Equal(t, []string{"magic"}, b.Tags, path)
+		require.NotNil(t, b.OriginalLanguage, path)
+		assert.Equal(t, "fr", *b.OriginalLanguage, path)
+		assert.Equal(t, "all", b.DownloadAccess, path)
+		require.Len(t, b.Authors, 2, path)
+		assert.Equal(t, "leo", b.Authors[0].Username, path)
+		require.Len(t, b.Genres, 2, path)
+		assert.Equal(t, "Тёмное фэнтези", b.Genres[1].Name, path)
+	}
+
+	for _, path := range []string{
+		draft.String(),
+		hidden.String(),
+		strconv.FormatInt(hiddenPublicID, 10),
+		strconv.FormatInt(publicID+1000, 10),
+		uuid.NewString(),
+		"0",
+		"-1",
+		"abc",
+		strings.ReplaceAll(published.String(), "-", ""),
+	} {
+		rec := get(path)
+		assert.Equal(t, http.StatusNotFound, rec.Code, path)
+		assert.JSONEq(t, `{"code": "NOT_FOUND", "message": "Book not found"}`, rec.Body.String(), path)
+	}
+
+	rec := get(strconv.FormatInt(publicID, 10) + "?locale=de")
+	assert.Equal(t, http.StatusUnprocessableEntity, rec.Code)
 }
