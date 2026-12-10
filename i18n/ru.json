@@ -99,6 +99,11 @@
       "page": "Страница {page} из {pages}"
     }
   },
+  "Book": {
+    "originalLanguage": "Язык оригинала: {language}",
+    "published": "Опубликовано",
+    "updated": "Обновлено"
+  },
   "BookForm": {
     "novel": "Роман",
     "novella": "Повесть",

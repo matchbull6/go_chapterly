@@ -30,6 +30,7 @@ func routes(cfg config.Config, pool *pgxpool.Pool, authSvc *auth.Service, authH 
 	api.Handle("GET /users/me", identity.Require(httpx.Handle(http.StatusOK, usersH.Me)))
 	api.Handle("GET /genres", httpx.Handle(http.StatusOK, genresH.List))
 	api.Handle("GET /books", httpx.Handle(http.StatusOK, booksH.List))
+	api.Handle("GET /books/{id}", httpx.Handle(http.StatusOK, booksH.Get))
 
 	mux := http.NewServeMux()
 	mux.Handle("GET /health", health.Handler(pool))
