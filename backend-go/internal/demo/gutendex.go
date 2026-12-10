@@ -14,10 +14,7 @@ import (
 
 const GutendexURL = "https://gutendex.com/books/"
 
-const (
-	maxTags      = 5
-	maxRedirects = 10
-)
+const maxTags = 5
 
 var languageCode = regexp.MustCompile(`^[a-z]{2}$`)
 
@@ -54,31 +51,11 @@ type Client struct {
 }
 
 func (c Client) Fetch(ctx context.Context, language string, limit int) ([]Book, error) {
-	base, err := url.Parse(c.BaseURL)
-	if err != nil {
-		return nil, fmt.Errorf("parse base url: %w", err)
-	}
-	httpClient := *c.HTTP
-	httpClient.CheckRedirect = func(req *http.Request, via []*http.Request) error {
-		if !sameOrigin(req.URL, base) {
-			return fmt.Errorf("redirect to foreign host %s", req.URL.Host)
-		}
-		if len(via) >= maxRedirects {
-			return fmt.Errorf("stopped after %d redirects", maxRedirects)
-		}
-		return nil
-	}
-	c.HTTP = &httpClient
-
 	query := url.Values{"languages": {language}, "copyright": {"false"}}
 	next := c.BaseURL + "?" + query.Encode()
 
 	var books []Book
 	for next != "" && len(books) < limit {
-		nextURL, err := url.Parse(next)
-		if err != nil || !sameOrigin(nextURL, base) {
-			return nil, fmt.Errorf("next page outside %s: %s", base.Host, next)
-		}
 		page, err := c.fetchPage(ctx, next)
 		if err != nil {
 			return nil, err
@@ -184,8 +161,4 @@ func tags(subjects []string) []string {
 		}
 	}
 	return result
-}
-
-func sameOrigin(u, base *url.URL) bool {
-	return u.Scheme == base.Scheme && u.Host == base.Host
 }
