@@ -62,6 +62,12 @@ type Genre struct {
 	Position int16
 }
 
+type GenreName struct {
+	GenreID int32
+	Locale  string
+	Name    string
+}
+
 type PasswordResetToken struct {
 	TokenHash []byte
 	UserID    uuid.UUID

@@ -1,0 +1,312 @@
+[
+  {
+    "code": "action",
+    "names": { "ru": "Боевик", "en": "Action" }
+  },
+  {
+    "code": "detective",
+    "names": { "ru": "Детектив", "en": "Mystery" },
+    "children": [
+      {
+        "code": "historical_mystery",
+        "names": { "ru": "Исторический детектив", "en": "Historical mystery" }
+      },
+      {
+        "code": "magic_detective",
+        "names": { "ru": "Магический детектив", "en": "Magical mystery" }
+      },
+      {
+        "code": "detective_science_fiction",
+        "names": { "ru": "Фантастический детектив", "en": "Sci-fi mystery" }
+      },
+      {
+        "code": "spy_mystery",
+        "names": { "ru": "Шпионский детектив", "en": "Spy mystery" }
+      }
+    ]
+  },
+  {
+    "code": "dorama",
+    "names": { "ru": "Дорама", "en": "Dorama" }
+  },
+  {
+    "code": "foreign_classics",
+    "names": { "ru": "Зарубежная классика", "en": "World classics" }
+  },
+  {
+    "code": "historical_fiction",
+    "names": { "ru": "Историческая проза", "en": "Historical fiction" }
+  },
+  {
+    "code": "litrpg",
+    "names": { "ru": "ЛитРПГ", "en": "LitRPG" }
+  },
+  {
+    "code": "romance",
+    "names": { "ru": "Любовные романы", "en": "Romance" },
+    "children": [
+      {
+        "code": "historical_romance",
+        "names": { "ru": "Исторический любовный роман", "en": "Historical romance" }
+      },
+      {
+        "code": "short_romance",
+        "names": { "ru": "Короткий любовный роман", "en": "Short romance" }
+      },
+      {
+        "code": "contemporary_romance",
+        "names": { "ru": "Современный любовный роман", "en": "Contemporary romance" }
+      }
+    ]
+  },
+  {
+    "code": "paranormal",
+    "names": { "ru": "Мистика", "en": "Paranormal" }
+  },
+  {
+    "code": "teen_prose",
+    "names": { "ru": "Подростковая проза", "en": "Teen fiction" }
+  },
+  {
+    "code": "popadantsy",
+    "names": { "ru": "Попаданцы", "en": "Otherworld travelers" },
+    "children": [
+      {
+        "code": "back_to_ussr",
+        "names": { "ru": "Назад в СССР", "en": "Back to the USSR" }
+      },
+      {
+        "code": "popadantsy_space",
+        "names": { "ru": "Попаданцы в космос", "en": "Travelers to space" }
+      },
+      {
+        "code": "popadantsy_magic_worlds",
+        "names": { "ru": "Попаданцы в магические миры", "en": "Travelers to magic worlds" }
+      },
+      {
+        "code": "popadantsy_time",
+        "names": { "ru": "Попаданцы во времени", "en": "Time travelers" }
+      }
+    ]
+  },
+  {
+    "code": "poetry",
+    "names": { "ru": "Поэзия", "en": "Poetry" }
+  },
+  {
+    "code": "adventure",
+    "names": { "ru": "Приключения", "en": "Adventure" },
+    "children": [
+      {
+        "code": "historical_adventure",
+        "names": { "ru": "Исторические приключения", "en": "Historical adventure" }
+      }
+    ]
+  },
+  {
+    "code": "other",
+    "names": { "ru": "Разное", "en": "Miscellaneous" },
+    "children": [
+      {
+        "code": "business_literature",
+        "names": { "ru": "Бизнес-литература", "en": "Business" }
+      },
+      {
+        "code": "childrens_literature",
+        "names": { "ru": "Детская литература", "en": "Children's books" }
+      },
+      {
+        "code": "non_fiction",
+        "names": { "ru": "Документальная проза", "en": "Non-fiction" }
+      },
+      {
+        "code": "drama",
+        "names": { "ru": "Драма", "en": "Drama" }
+      },
+      {
+        "code": "publicism",
+        "names": { "ru": "Публицистика", "en": "Essays and journalism" }
+      },
+      {
+        "code": "fairy_tale",
+        "names": { "ru": "Сказка", "en": "Fairy tales" }
+      }
+    ]
+  },
+  {
+    "code": "realrpg",
+    "names": { "ru": "РеалРПГ", "en": "RealRPG" }
+  },
+  {
+    "code": "russian_classics",
+    "names": { "ru": "Русская классика", "en": "Russian classics" }
+  },
+  {
+    "code": "modern_prose",
+    "names": { "ru": "Современная проза", "en": "Contemporary fiction" },
+    "children": [
+      {
+        "code": "rusreal",
+        "names": { "ru": "Русреал", "en": "Russian realism" }
+      }
+    ]
+  },
+  {
+    "code": "thriller",
+    "names": { "ru": "Триллер", "en": "Thriller" }
+  },
+  {
+    "code": "horror",
+    "names": { "ru": "Ужасы", "en": "Horror" }
+  },
+  {
+    "code": "sci_fi",
+    "names": { "ru": "Фантастика", "en": "Science fiction" },
+    "children": [
+      {
+        "code": "alternative_history",
+        "names": { "ru": "Альтернативная история", "en": "Alternative history" }
+      },
+      {
+        "code": "dystopia",
+        "names": { "ru": "Антиутопия", "en": "Dystopia" }
+      },
+      {
+        "code": "sf_action",
+        "names": { "ru": "Боевая фантастика", "en": "Action sci-fi" }
+      },
+      {
+        "code": "sf_heroic",
+        "names": { "ru": "Героическая фантастика", "en": "Heroic sci-fi" }
+      },
+      {
+        "code": "cyberpunk",
+        "names": { "ru": "Киберпанк", "en": "Cyberpunk" }
+      },
+      {
+        "code": "sf_space",
+        "names": { "ru": "Космическая фантастика", "en": "Space fiction" }
+      },
+      {
+        "code": "science_fiction",
+        "names": { "ru": "Научная фантастика", "en": "Hard sci-fi" }
+      },
+      {
+        "code": "postapocalyptic",
+        "names": { "ru": "Постапокалипсис", "en": "Post-apocalyptic" }
+      },
+      {
+        "code": "sf_romantic",
+        "names": { "ru": "Романтическая фантастика", "en": "Romantic sci-fi" }
+      },
+      {
+        "code": "sf_social",
+        "names": { "ru": "Социальная фантастика", "en": "Social sci-fi" }
+      },
+      {
+        "code": "steampunk",
+        "names": { "ru": "Стимпанк", "en": "Steampunk" }
+      },
+      {
+        "code": "sf_humor",
+        "names": { "ru": "Юмористическая фантастика", "en": "Humorous sci-fi" }
+      }
+    ]
+  },
+  {
+    "code": "fanfiction",
+    "names": { "ru": "Фанфик", "en": "Fan fiction" }
+  },
+  {
+    "code": "fantasy",
+    "names": { "ru": "Фэнтези", "en": "Fantasy" },
+    "children": [
+      {
+        "code": "fantasy_action",
+        "names": { "ru": "Боевое фэнтези", "en": "Action fantasy" }
+      },
+      {
+        "code": "boyar_anime",
+        "names": { "ru": "Бояръ-Аниме", "en": "Boyar-anime" }
+      },
+      {
+        "code": "everyday_fantasy",
+        "names": { "ru": "Бытовое фэнтези", "en": "Slice-of-life fantasy" }
+      },
+      {
+        "code": "heroic_fantasy",
+        "names": { "ru": "Героическое фэнтези", "en": "Heroic fantasy" }
+      },
+      {
+        "code": "urban_fantasy",
+        "names": { "ru": "Городское фэнтези", "en": "Urban fantasy" }
+      },
+      {
+        "code": "historical_fantasy",
+        "names": { "ru": "Историческое фэнтези", "en": "Historical fantasy" }
+      },
+      {
+        "code": "classic_fantasy",
+        "names": { "ru": "Классическое фэнтези", "en": "Classic fantasy" }
+      },
+      {
+        "code": "magic_school",
+        "names": { "ru": "Магическая академия", "en": "Magic academy" }
+      },
+      {
+        "code": "romantic_fantasy",
+        "names": { "ru": "Романтическое фэнтези", "en": "Romantic fantasy" }
+      },
+      {
+        "code": "slavic_fantasy",
+        "names": { "ru": "Славянское фэнтези", "en": "Slavic fantasy" }
+      },
+      {
+        "code": "dark_fantasy",
+        "names": { "ru": "Тёмное фэнтези", "en": "Dark fantasy" }
+      },
+      {
+        "code": "techno_fantasy",
+        "names": { "ru": "Технофэнтези", "en": "Technofantasy" }
+      },
+      {
+        "code": "wuxia",
+        "names": { "ru": "Уся", "en": "Wuxia" }
+      },
+      {
+        "code": "epic_fantasy",
+        "names": { "ru": "Эпическое фэнтези", "en": "Epic fantasy" }
+      },
+      {
+        "code": "humorous_fantasy",
+        "names": { "ru": "Юмористическое фэнтези", "en": "Humorous fantasy" }
+      }
+    ]
+  },
+  {
+    "code": "erotica",
+    "names": { "ru": "Эротика", "en": "Erotica" },
+    "children": [
+      {
+        "code": "romantic_erotica",
+        "names": { "ru": "Романтическая эротика", "en": "Romantic erotica" }
+      },
+      {
+        "code": "sf_erotica",
+        "names": { "ru": "Эротическая фантастика", "en": "Sci-fi erotica" }
+      },
+      {
+        "code": "fanfiction_erotica",
+        "names": { "ru": "Эротический фанфик", "en": "Erotic fan fiction" }
+      },
+      {
+        "code": "fantasy_erotica",
+        "names": { "ru": "Эротическое фэнтези", "en": "Erotic fantasy" }
+      }
+    ]
+  },
+  {
+    "code": "humor",
+    "names": { "ru": "Юмор", "en": "Humor" }
+  }
+]
