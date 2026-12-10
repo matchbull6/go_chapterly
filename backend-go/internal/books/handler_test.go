@@ -228,6 +228,9 @@ func TestGet(t *testing.T) {
 		assert.JSONEq(t, `{"code": "NOT_FOUND", "message": "Book not found"}`, rec.Body.String(), path)
 	}
 
-	rec := get(strconv.FormatInt(publicID, 10) + "?locale=de")
-	assert.Equal(t, http.StatusUnprocessableEntity, rec.Code)
+	for _, path := range []string{strconv.FormatInt(publicID, 10), "abc"} {
+		rec := get(path + "?locale=de")
+		assert.Equal(t, http.StatusUnprocessableEntity, rec.Code, path)
+		assert.JSONEq(t, `{"code": "VALIDATION_ERROR", "message": "Validation failed", "fields": {"locale": {"code": "not_allowed", "params": {"allowed": ["ru", "en"]}}}}`, rec.Body.String(), path)
+	}
 }

@@ -137,13 +137,13 @@ func (h *Handler) List(r *http.Request, _ httpx.Empty) (ListResponse, error) {
 var errNotFound = apperr.New(apperr.NotFound, "Book not found")
 
 func (h *Handler) Get(r *http.Request, _ httpx.Empty) (Book, error) {
-	params, ok := bookRef(r.PathValue("id"))
-	if !ok {
-		return Book{}, errNotFound
-	}
 	locale, err := httpx.ParseLocale(r)
 	if err != nil {
 		return Book{}, err
+	}
+	params, ok := bookRef(r.PathValue("id"))
+	if !ok {
+		return Book{}, errNotFound
 	}
 
 	b, err := h.q.GetCatalogBook(r.Context(), params)

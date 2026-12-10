@@ -7,7 +7,7 @@ import { BookFacts } from "@/components/book/book-facts";
 import { GenreList } from "@/components/book/genre-list";
 import { permanentRedirect } from "@/i18n/navigation";
 import { serverClient } from "@/lib/api/server";
-import { bookPath } from "@/lib/book";
+import { bookPath, excerpt } from "@/lib/book";
 
 const getBook = cache(async (id: string) => {
   const locale = await getLocale();
@@ -28,7 +28,7 @@ export async function generateMetadata({
   const book = await getBook((await params).id);
   return {
     title: book.title,
-    description: book.description.slice(0, 200) || undefined,
+    description: excerpt(book.description, 200) || undefined,
   };
 }
 
