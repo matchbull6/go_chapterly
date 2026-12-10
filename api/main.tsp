@@ -19,6 +19,7 @@ using OpenAPI;
   """)
 @server("/api/v1")
 @tagMetadata("users", #{ description: "Current user" })
+@tagMetadata("genres", #{ description: "Genre dictionary" })
 @tagMetadata("auth", #{ description: "Registration, login and sessions" })
 @useAuth(accessCookie | bearerAuth)
 namespace Chapterly;
@@ -85,6 +86,29 @@ model User {
   bio: string;
   role: Role;
   created_at: utcDateTime;
+}
+
+enum Locale {
+  ru,
+  en,
+}
+
+@extension("additionalProperties", false)
+model Genre {
+  @example(4) id: int32;
+  @example("dark_fantasy") code: string;
+
+  @doc("In the requested locale; falls back to English, then to `code`")
+  @example("Dark fantasy")
+  name: string;
+
+  @doc("`null` for top-level groups")
+  @example(1)
+  parent_id: int32 | null;
+
+  @doc("Order among genres with the same `parent_id`")
+  @example(3)
+  position: int32;
 }
 
 enum Role {
@@ -196,7 +220,7 @@ model UnsupportedMediaType {
 }
 
 @error
-@doc("Request body failed validation")
+@doc("Request failed validation")
 model ValidationError {
   @statusCode _: 422;
   @body body: Error;
@@ -253,6 +277,12 @@ model LogoutOk {
 model GetMeOk {
   @statusCode _: 200;
   @body body: User;
+}
+
+@doc("All genres")
+model ListGenresOk {
+  @statusCode _: 200;
+  @body body: Genre[];
 }
 
 @route("/auth")
@@ -320,4 +350,22 @@ namespace Users {
   @route("/me")
   @operationId("getMe")
   op getMe(): GetMeOk | Unauthorized | InternalError;
+}
+
+@route("/genres")
+@tag("genres")
+namespace Genres {
+  @summary("All genres")
+  @doc("""
+    Flat list: groups first, then subgenres, each ordered by `position`.
+    Clients build the tree by `parent_id`.
+    """)
+  @get
+  @useAuth(NoAuth)
+  @operationId("listGenres")
+  op listGenres(
+    @doc("Language of `name`")
+    @query
+    locale?: Locale = Locale.en,
+  ): ListGenresOk | ValidationError | InternalError;
 }

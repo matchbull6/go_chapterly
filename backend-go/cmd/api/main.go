@@ -18,6 +18,7 @@ import (
 	"github.com/matchbull6/go_chapterly/backend-go/internal/auth"
 	"github.com/matchbull6/go_chapterly/backend-go/internal/config"
 	"github.com/matchbull6/go_chapterly/backend-go/internal/db"
+	"github.com/matchbull6/go_chapterly/backend-go/internal/genres"
 	"github.com/matchbull6/go_chapterly/backend-go/internal/httpx"
 	"github.com/matchbull6/go_chapterly/backend-go/internal/postgres"
 	"github.com/matchbull6/go_chapterly/backend-go/internal/users"
@@ -82,6 +83,7 @@ func run() error {
 		RefreshPath: apiPrefix + "/auth",
 	})
 	usersH := users.NewHandler(db.New(pool))
+	genresH := genres.NewHandler(db.New(pool))
 
 	workerCtx, cancelWorkers := context.WithCancel(ctx)
 	var workers sync.WaitGroup
@@ -92,7 +94,7 @@ func run() error {
 	})
 
 	srv := &http.Server{
-		Handler:           routes(cfg, pool, authSvc, authH, usersH),
+		Handler:           routes(cfg, pool, authSvc, authH, usersH, genresH),
 		ReadHeaderTimeout: 5 * time.Second,
 		ReadTimeout:       15 * time.Second,
 		WriteTimeout:      writeTimeout,
