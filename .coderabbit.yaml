@@ -28,7 +28,8 @@ reviews:
       instructions: |
         TypeSpec source of the API contract; api/openapi.yaml (OpenAPI 3.0) is generated from it and shared by the Go backend and the Next.js frontend.
         Go handler tests validate every response against openapi.yaml via internal/apitest, so check that changes match the Go structs and status codes.
-        Every model with properties needs @extension("additionalProperties", false); internal/apitest enforces it.
+        Every model used as a JSON body (request or response payload) needs @extension("additionalProperties", false); internal/apitest enforces it.
+        HTTP envelope models with @statusCode / @body / @header are not schemas and do not need it.
     - path: "frontend/**"
       instructions: |
         Next.js 16 App Router, React 19, TypeScript strict, Tailwind CSS 4, pnpm.
