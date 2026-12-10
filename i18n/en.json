@@ -77,5 +77,42 @@
     "retryAfter": "Too many attempts. Try again in {seconds, plural, one {# second} other {# seconds}}",
     "network": "Could not reach the server. Check your connection and try again",
     "unexpected": "Something went wrong. Try again later"
+  },
+  "SiteHeader": {
+    "catalog": "Books"
+  },
+  "Catalog": {
+    "title": "Books",
+    "sort": {
+      "label": "Sort",
+      "updated_at": "Recently updated",
+      "published_at": "New"
+    },
+    "empty": "No books yet",
+    "emptyPage": "There are no books on this page",
+    "firstPage": "Go to the first page",
+    "updated": "Updated {date}",
+    "pagination": {
+      "label": "Pages",
+      "previous": "Previous",
+      "next": "Next",
+      "page": "Page {page} of {pages}"
+    }
+  },
+  "BookForm": {
+    "novel": "Novel",
+    "novella": "Novella",
+    "story": "Story",
+    "story_collection": "Story collection",
+    "poetry_collection": "Poetry collection"
+  },
+  "BookFormat": {
+    "ebook": "E-book",
+    "audiobook": "Audiobook"
+  },
+  "BookStatus": {
+    "in_progress": "In progress",
+    "completed": "Completed",
+    "paused": "Paused"
   }
 }
