@@ -82,6 +82,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/genres": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * All genres
+         * @description Flat list: groups first, then subgenres, each ordered by `position`.
+         *     Clients build the tree by `parent_id`.
+         */
+        get: operations["listGenres"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/users/me": {
         parameters: {
             query?: never;
@@ -139,6 +160,34 @@ export interface components {
             max?: number;
             allowed?: string[];
         };
+        Genre: {
+            /**
+             * Format: int32
+             * @example 4
+             */
+            id: number;
+            /** @example dark_fantasy */
+            code: string;
+            /**
+             * @description In the requested locale; falls back to English, then to `code`
+             * @example Dark fantasy
+             */
+            name: string;
+            /**
+             * Format: int32
+             * @description `null` for top-level groups
+             * @example 1
+             */
+            parent_id: number | null;
+            /**
+             * Format: int32
+             * @description Order among genres with the same `parent_id`
+             * @example 3
+             */
+            position: number;
+        };
+        /** @enum {string} */
+        Locale: "ru" | "en";
         LoginRequest: {
             /**
              * @description Email or username
@@ -255,7 +304,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description Request body failed validation */
+            /** @description Request failed validation */
             422: {
                 headers: {
                     [name: string]: unknown;
@@ -415,7 +464,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description Request body failed validation */
+            /** @description Request failed validation */
             422: {
                 headers: {
                     [name: string]: unknown;
@@ -429,6 +478,47 @@ export interface operations {
                 headers: {
                     /** @description Seconds to wait before retrying */
                     "Retry-After": number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unexpected server error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    listGenres: {
+        parameters: {
+            query?: {
+                /** @description Language of `name` */
+                locale?: components["schemas"]["Locale"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description All genres */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Genre"][];
+                };
+            };
+            /** @description Request failed validation */
+            422: {
+                headers: {
                     [name: string]: unknown;
                 };
                 content: {

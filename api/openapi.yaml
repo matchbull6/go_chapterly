@@ -14,6 +14,8 @@ info:
 tags:
   - name: auth
     description: Registration, login and sessions
+  - name: genres
+    description: Genre dictionary
   - name: users
     description: Current user
 paths:
@@ -60,7 +62,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/Error'
         '422':
-          description: Request body failed validation
+          description: Request failed validation
           content:
             application/json:
               schema:
@@ -204,7 +206,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/Error'
         '422':
-          description: Request body failed validation
+          description: Request failed validation
           content:
             application/json:
               schema:
@@ -236,6 +238,48 @@ paths:
           application/json:
             schema:
               $ref: '#/components/schemas/RegisterRequest'
+      security:
+        - {}
+  /genres:
+    get:
+      operationId: listGenres
+      summary: All genres
+      description: |-
+        Flat list: groups first, then subgenres, each ordered by `position`.
+        Clients build the tree by `parent_id`.
+      parameters:
+        - name: locale
+          in: query
+          required: false
+          description: Language of `name`
+          schema:
+            allOf:
+              - $ref: '#/components/schemas/Locale'
+            default: en
+          explode: false
+      responses:
+        '200':
+          description: All genres
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Genre'
+        '422':
+          description: Request failed validation
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          description: Unexpected server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      tags:
+        - genres
       security:
         - {}
   /users/me:
@@ -351,6 +395,43 @@ components:
           items:
             type: string
       additionalProperties: false
+    Genre:
+      type: object
+      required:
+        - id
+        - code
+        - name
+        - parent_id
+        - position
+      properties:
+        id:
+          type: integer
+          format: int32
+          example: 4
+        code:
+          type: string
+          example: dark_fantasy
+        name:
+          type: string
+          description: In the requested locale; falls back to English, then to `code`
+          example: Dark fantasy
+        parent_id:
+          type: integer
+          format: int32
+          nullable: true
+          description: '`null` for top-level groups'
+          example: 1
+        position:
+          type: integer
+          format: int32
+          description: Order among genres with the same `parent_id`
+          example: 3
+      additionalProperties: false
+    Locale:
+      type: string
+      enum:
+        - ru
+        - en
     LoginRequest:
       type: object
       required:

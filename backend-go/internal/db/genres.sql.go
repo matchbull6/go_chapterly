@@ -58,3 +58,46 @@ func (q *Queries) GenresExist(ctx context.Context) (bool, error) {
 	err := row.Scan(&exists)
 	return exists, err
 }
+
+const listGenres = `-- name: ListGenres :many
+SELECT g.id, g.code, g.parent_id, g.position,
+       COALESCE(l.name, e.name, g.code)::text AS name
+FROM genres g
+LEFT JOIN genre_names l ON l.genre_id = g.id AND l.locale = $1::text
+LEFT JOIN genre_names e ON e.genre_id = g.id AND e.locale = 'en'
+ORDER BY g.parent_id NULLS FIRST, g.position, g.id
+`
+
+type ListGenresRow struct {
+	ID       int32
+	Code     string
+	ParentID *int32
+	Position int16
+	Name     string
+}
+
+func (q *Queries) ListGenres(ctx context.Context, locale string) ([]ListGenresRow, error) {
+	rows, err := q.db.Query(ctx, listGenres, locale)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListGenresRow{}
+	for rows.Next() {
+		var i ListGenresRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Code,
+			&i.ParentID,
+			&i.Position,
+			&i.Name,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
