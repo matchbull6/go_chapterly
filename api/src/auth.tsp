@@ -53,7 +53,7 @@ model RefreshResponse {
 }
 
 alias AuthCookies = {
-  @doc("`access_token` and `refresh_token` cookies (HttpOnly, SameSite=Lax)")
+  @doc("Auth cookies: `access_token` and `refresh_token` (HttpOnly, SameSite=Lax) and `has_session` (readable by scripts, tells clients a session may exist; lives as long as `refresh_token`)")
   @header("Set-Cookie")
   setCookie: string;
 };
@@ -120,7 +120,8 @@ namespace Auth {
   @summary("Rotate the refresh token and issue a new access token")
   @doc("""
     Exchanges the `refresh_token` cookie for a new pair of tokens; the old refresh token stops working.
-    On 401 and 403 both auth cookies are cleared.
+    The auth cookies are cleared when the session has expired (401) or the user is banned (403).
+    A 401 for a missing, unknown or already rotated token leaves them: another tab may have rotated it.
     """)
   @post
   @route("/refresh")
@@ -130,7 +131,7 @@ namespace Auth {
 
   @summary("Log out of the current session")
   @doc("""
-    Deletes the session of the `refresh_token` cookie and clears both auth cookies.
+    Deletes the session of the `refresh_token` cookie and clears the auth cookies.
     Cookies are cleared even on 500, when the session may still exist on the server.
     A request without the cookie returns 204 without touching any session, so 204 alone
     does not confirm server-side revocation.

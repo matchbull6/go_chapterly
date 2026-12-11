@@ -32,7 +32,7 @@ export interface paths {
         put?: never;
         /**
          * Log out of the current session
-         * @description Deletes the session of the `refresh_token` cookie and clears both auth cookies.
+         * @description Deletes the session of the `refresh_token` cookie and clears the auth cookies.
          *     Cookies are cleared even on 500, when the session may still exist on the server.
          *     A request without the cookie returns 204 without touching any session, so 204 alone
          *     does not confirm server-side revocation.
@@ -56,7 +56,8 @@ export interface paths {
         /**
          * Rotate the refresh token and issue a new access token
          * @description Exchanges the `refresh_token` cookie for a new pair of tokens; the old refresh token stops working.
-         *     On 401 and 403 both auth cookies are cleared.
+         *     The auth cookies are cleared when the session has expired (401) or the user is banned (403).
+         *     A 401 for a missing, unknown or already rotated token leaves them: another tab may have rotated it.
          */
         post: operations["refresh"];
         delete?: never;
@@ -428,7 +429,7 @@ export interface operations {
             /** @description Logged in, auth cookies set */
             200: {
                 headers: {
-                    /** @description `access_token` and `refresh_token` cookies (HttpOnly, SameSite=Lax) */
+                    /** @description Auth cookies: `access_token` and `refresh_token` (HttpOnly, SameSite=Lax) and `has_session` (readable by scripts, tells clients a session may exist; lives as long as `refresh_token`) */
                     "Set-Cookie": string;
                     [name: string]: unknown;
                 };
@@ -515,7 +516,7 @@ export interface operations {
             /** @description Logged out, auth cookies cleared */
             204: {
                 headers: {
-                    /** @description `access_token` and `refresh_token` cookies (HttpOnly, SameSite=Lax) */
+                    /** @description Auth cookies: `access_token` and `refresh_token` (HttpOnly, SameSite=Lax) and `has_session` (readable by scripts, tells clients a session may exist; lives as long as `refresh_token`) */
                     "Set-Cookie": string;
                     [name: string]: unknown;
                 };
@@ -544,7 +545,7 @@ export interface operations {
             /** @description Tokens rotated, new auth cookies set */
             200: {
                 headers: {
-                    /** @description `access_token` and `refresh_token` cookies (HttpOnly, SameSite=Lax) */
+                    /** @description Auth cookies: `access_token` and `refresh_token` (HttpOnly, SameSite=Lax) and `has_session` (readable by scripts, tells clients a session may exist; lives as long as `refresh_token`) */
                     "Set-Cookie": string;
                     [name: string]: unknown;
                 };
@@ -597,7 +598,7 @@ export interface operations {
             /** @description User created, auth cookies set */
             201: {
                 headers: {
-                    /** @description `access_token` and `refresh_token` cookies (HttpOnly, SameSite=Lax) */
+                    /** @description Auth cookies: `access_token` and `refresh_token` (HttpOnly, SameSite=Lax) and `has_session` (readable by scripts, tells clients a session may exist; lives as long as `refresh_token`) */
                     "Set-Cookie": string;
                     [name: string]: unknown;
                 };

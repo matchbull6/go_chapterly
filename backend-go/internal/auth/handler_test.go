@@ -270,7 +270,7 @@ func cookieValue(rec *httptest.ResponseRecorder, name string) string {
 
 func assertClearedCookies(t *testing.T, rec *httptest.ResponseRecorder) {
 	t.Helper()
-	paths := map[string]string{auth.AccessCookie: "/", auth.RefreshCookie: refreshPath}
+	paths := map[string]string{auth.AccessCookie: "/", auth.RefreshCookie: refreshPath, auth.SessionCookie: "/"}
 	cookies := rec.Result().Cookies()
 	require.Len(t, cookies, len(paths))
 	for _, c := range cookies {
@@ -297,8 +297,17 @@ func assertAuthCookies(t *testing.T, rec *httptest.ResponseRecorder) {
 	assert.NotEmpty(t, refresh.Value)
 	assert.Equal(t, refreshPath, refresh.Path)
 
+	session := cookies[auth.SessionCookie]
+	require.NotNil(t, session)
+	assert.Equal(t, "1", session.Value)
+	assert.Equal(t, "/", session.Path)
+	assert.False(t, session.HttpOnly)
+	assert.True(t, session.Expires.Equal(refresh.Expires))
+
 	for _, c := range []*http.Cookie{access, refresh} {
 		assert.True(t, c.HttpOnly, c.Name)
+	}
+	for _, c := range []*http.Cookie{access, refresh, session} {
 		assert.True(t, c.Secure, c.Name)
 		assert.Equal(t, http.SameSiteLaxMode, c.SameSite, c.Name)
 		assert.False(t, c.Expires.IsZero(), c.Name)

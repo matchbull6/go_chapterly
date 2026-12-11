@@ -13,6 +13,7 @@ import (
 const (
 	AccessCookie  = "access_token"
 	RefreshCookie = "refresh_token"
+	SessionCookie = "has_session"
 	maxUserAgent  = 512
 )
 
@@ -87,12 +88,14 @@ func (h *Handler) Logout(w http.ResponseWriter, r *http.Request, _ httpx.Empty) 
 func (h *Handler) setCookies(w http.ResponseWriter, s Session) {
 	http.SetCookie(w, h.cookie(AccessCookie, "/", s.AccessToken, s.AccessExpiresAt))
 	http.SetCookie(w, h.cookie(RefreshCookie, h.cookies.RefreshPath, s.RefreshToken, s.RefreshExpiresAt))
+	http.SetCookie(w, h.sessionCookie("1", s.RefreshExpiresAt))
 }
 
 func (h *Handler) clearCookies(w http.ResponseWriter) {
 	for _, c := range []*http.Cookie{
 		h.cookie(AccessCookie, "/", "", time.Time{}),
 		h.cookie(RefreshCookie, h.cookies.RefreshPath, "", time.Time{}),
+		h.sessionCookie("", time.Time{}),
 	} {
 		c.MaxAge = -1
 		http.SetCookie(w, c)
@@ -109,6 +112,12 @@ func (h *Handler) cookie(name, path, value string, expires time.Time) *http.Cook
 		Secure:   h.cookies.Secure,
 		SameSite: http.SameSiteLaxMode,
 	}
+}
+
+func (h *Handler) sessionCookie(value string, expires time.Time) *http.Cookie {
+	c := h.cookie(SessionCookie, "/", value, expires)
+	c.HttpOnly = false
+	return c
 }
 
 func refreshToken(r *http.Request) string {

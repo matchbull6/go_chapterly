@@ -73,6 +73,9 @@ func Load() (Config, error) {
 	if cfg.RefreshTokenTTL, err = parseDuration("REFRESH_TOKEN_TTL", "720h"); err != nil {
 		return Config{}, err
 	}
+	if cfg.AccessTokenTTL > cfg.RefreshTokenTTL {
+		return Config{}, errors.New("ACCESS_TOKEN_TTL must not exceed REFRESH_TOKEN_TTL")
+	}
 	if cfg.TrustedProxies, err = parsePrefixes("TRUSTED_PROXIES"); err != nil {
 		return Config{}, err
 	}

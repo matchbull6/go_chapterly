@@ -7,7 +7,12 @@ export type User = components["schemas"]["User"];
 
 const sessionKey = ["session"] as const;
 
+export function hasSessionCookie(cookie: string) {
+  return cookie.split("; ").includes("has_session=1");
+}
+
 async function fetchSessionUser(): Promise<User | null> {
+  if (!hasSessionCookie(document.cookie)) return null;
   const { data, response } = await fetchClient.GET("/users/me");
   if (response.status === 401) return null;
   if (!data) throw new Error(`GET /users/me failed: ${response.status}`);
