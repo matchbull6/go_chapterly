@@ -7,6 +7,7 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/stretchr/testify/assert"
@@ -17,8 +18,6 @@ import (
 	"github.com/matchbull6/go_chapterly/backend-go/internal/httpx"
 )
 
-const refreshPath = "/api/v1/auth"
-
 func newServer(t *testing.T) http.Handler {
 	srv, _ := newServerTx(t)
 	return srv
@@ -26,11 +25,10 @@ func newServer(t *testing.T) http.Handler {
 
 func newServerTx(t *testing.T) (http.Handler, pgx.Tx) {
 	svc, tx := newService(t)
-	h := auth.NewHandler(svc, auth.CookieConfig{Secure: true, RefreshPath: refreshPath})
+	h := auth.NewHandler(svc, auth.CookieConfig{Secure: true})
 	mux := http.NewServeMux()
 	mux.Handle("POST /auth/register", httpx.HandleW(http.StatusCreated, h.Register))
 	mux.Handle("POST /auth/login", httpx.HandleW(http.StatusOK, h.Login))
-	mux.Handle("POST /auth/refresh", httpx.HandleW(http.StatusOK, h.Refresh))
 	mux.Handle("POST /auth/logout", httpx.HandleW(http.StatusNoContent, h.Logout))
 	return mux, tx
 }
@@ -169,94 +167,76 @@ func TestLoginHandler(t *testing.T) {
 	assert.Empty(t, rec.Result().Cookies())
 }
 
-func TestRefreshHandler(t *testing.T) {
-	srv := newServer(t)
+func TestLoginHandlerRetiresSession(t *testing.T) {
+	srv, tx := newServerTx(t)
 	rec := postJSON(t, srv, "/auth/register", `{"display_name":"John Doe","email":"john@example.com","password":"secret123"}`)
 	require.Equal(t, http.StatusCreated, rec.Code, rec.Body.String())
-	oldRefresh := cookieValue(rec, auth.RefreshCookie)
+	old := cookieValue(rec, auth.SessionCookie)
 
-	rec = postWithRefresh(t, srv, "/auth/refresh", oldRefresh)
+	req := httptest.NewRequest(http.MethodPost, "/auth/login", strings.NewReader(`{"login":"john@example.com","password":"secret123"}`))
+	req.Header.Set("Content-Type", "application/json")
+	req.AddCookie(&http.Cookie{Name: auth.SessionCookie, Value: old})
+	rec = httptest.NewRecorder()
+	srv.ServeHTTP(rec, req)
+	apitest.Check(t, req, rec)
+
 	require.Equal(t, http.StatusOK, rec.Code, rec.Body.String())
-	var body map[string]string
-	require.NoError(t, json.Unmarshal(rec.Body.Bytes(), &body))
-	assert.Regexp(t, `Z$`, body["access_expires_at"])
 	assertAuthCookies(t, rec)
-	assert.NotEqual(t, oldRefresh, cookieValue(rec, auth.RefreshCookie))
-
-	for name, token := range map[string]string{"rotated token": oldRefresh, "no cookie": ""} {
-		rec = postWithRefresh(t, srv, "/auth/refresh", token)
-		assert.Equal(t, http.StatusUnauthorized, rec.Code, name)
-		assert.JSONEq(t, `{"code":"UNAUTHORIZED","message":"Session is invalid or expired"}`, rec.Body.String(), name)
-		assert.Empty(t, rec.Result().Cookies(), name)
-	}
-}
-
-func TestRefreshHandlerClearsCookies(t *testing.T) {
-	tests := []struct {
-		name  string
-		setup func(t *testing.T, tx pgx.Tx)
-		code  int
-	}{
-		{
-			name: "expired",
-			setup: func(t *testing.T, tx pgx.Tx) {
-				_, err := tx.Exec(context.Background(), "UPDATE sessions SET expires_at = now() - interval '1 minute'")
-				require.NoError(t, err)
-			},
-			code: http.StatusUnauthorized,
-		},
-		{
-			name:  "banned",
-			setup: ban("john@example.com"),
-			code:  http.StatusForbidden,
-		},
-	}
-
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			srv, tx := newServerTx(t)
-			rec := postJSON(t, srv, "/auth/register", `{"display_name":"John Doe","email":"john@example.com","password":"secret123"}`)
-			require.Equal(t, http.StatusCreated, rec.Code, rec.Body.String())
-			tt.setup(t, tx)
-
-			rec = postWithRefresh(t, srv, "/auth/refresh", cookieValue(rec, auth.RefreshCookie))
-			assert.Equal(t, tt.code, rec.Code)
-			assertClearedCookies(t, rec)
-		})
-	}
+	assert.NotEqual(t, old, cookieValue(rec, auth.SessionCookie))
+	assert.WithinDuration(t, time.Now().Add(time.Minute), sessionExpiresAt(t, tx, old), 5*time.Second)
 }
 
 func TestLogoutHandler(t *testing.T) {
-	srv := newServer(t)
+	srv, tx := newServerTx(t)
 	rec := postJSON(t, srv, "/auth/register", `{"display_name":"John Doe","email":"john@example.com","password":"secret123"}`)
 	require.Equal(t, http.StatusCreated, rec.Code, rec.Body.String())
-	token := cookieValue(rec, auth.RefreshCookie)
+	token := cookieValue(rec, auth.SessionCookie)
 
-	for _, name := range []string{"logout", "repeated logout"} {
-		rec = postWithRefresh(t, srv, "/auth/logout", token)
-		assert.Equal(t, http.StatusNoContent, rec.Code, name)
-		assert.Empty(t, rec.Body.String(), name)
-		assertClearedCookies(t, rec)
-	}
+	rec = postLogout(t, srv, &http.Cookie{Name: auth.SessionCookie, Value: token}, "")
+	assert.Equal(t, http.StatusNoContent, rec.Code)
+	assert.Empty(t, rec.Body.String())
+	assertClearedCookies(t, rec)
+	assert.Zero(t, countAllSessions(t, tx), "session is deleted")
 
-	rec = postWithRefresh(t, srv, "/auth/logout", "")
-	assert.Equal(t, http.StatusNoContent, rec.Code, "no cookie")
+	rec = postLogout(t, srv, &http.Cookie{Name: auth.SessionCookie, Value: token}, "")
+	assert.Equal(t, http.StatusNoContent, rec.Code, "repeated logout")
 	assertClearedCookies(t, rec)
 
-	rec = postWithRefresh(t, srv, "/auth/refresh", token)
-	assert.Equal(t, http.StatusUnauthorized, rec.Code, "session is gone")
+	rec = postLogout(t, srv, nil, "")
+	assert.Equal(t, http.StatusNoContent, rec.Code, "no token")
+	assertClearedCookies(t, rec)
 }
 
-func postWithRefresh(t *testing.T, h http.Handler, path, token string) *httptest.ResponseRecorder {
+func TestLogoutHandlerBearer(t *testing.T) {
+	srv, tx := newServerTx(t)
+	rec := postJSON(t, srv, "/auth/register", `{"display_name":"John Doe","email":"john@example.com","password":"secret123"}`)
+	require.Equal(t, http.StatusCreated, rec.Code, rec.Body.String())
+
+	rec = postLogout(t, srv, nil, cookieValue(rec, auth.SessionCookie))
+	assert.Equal(t, http.StatusNoContent, rec.Code)
+	assert.Zero(t, countAllSessions(t, tx))
+}
+
+func postLogout(t *testing.T, h http.Handler, cookie *http.Cookie, bearer string) *httptest.ResponseRecorder {
 	t.Helper()
-	req := httptest.NewRequest(http.MethodPost, path, nil)
-	if token != "" {
-		req.AddCookie(&http.Cookie{Name: auth.RefreshCookie, Value: token})
+	req := httptest.NewRequest(http.MethodPost, "/auth/logout", nil)
+	if cookie != nil {
+		req.AddCookie(cookie)
+	}
+	if bearer != "" {
+		req.Header.Set("Authorization", "Bearer "+bearer)
 	}
 	rec := httptest.NewRecorder()
 	h.ServeHTTP(rec, req)
 	apitest.Check(t, req, rec)
 	return rec
+}
+
+func countAllSessions(t *testing.T, tx pgx.Tx) int {
+	t.Helper()
+	var n int
+	require.NoError(t, tx.QueryRow(context.Background(), "SELECT count(*) FROM sessions").Scan(&n))
+	return n
 }
 
 func cookieValue(rec *httptest.ResponseRecorder, name string) string {
@@ -270,14 +250,15 @@ func cookieValue(rec *httptest.ResponseRecorder, name string) string {
 
 func assertClearedCookies(t *testing.T, rec *httptest.ResponseRecorder) {
 	t.Helper()
-	paths := map[string]string{auth.AccessCookie: "/", auth.RefreshCookie: refreshPath, auth.SessionCookie: "/"}
 	cookies := rec.Result().Cookies()
-	require.Len(t, cookies, len(paths))
+	names := []string{}
 	for _, c := range cookies {
+		names = append(names, c.Name)
 		assert.Empty(t, c.Value, c.Name)
-		assert.Equal(t, paths[c.Name], c.Path, c.Name)
+		assert.Equal(t, "/", c.Path, c.Name)
 		assert.Negative(t, c.MaxAge, c.Name)
 	}
+	assert.ElementsMatch(t, []string{auth.SessionCookie, auth.FlagCookie}, names)
 }
 
 func assertAuthCookies(t *testing.T, rec *httptest.ResponseRecorder) {
@@ -286,28 +267,21 @@ func assertAuthCookies(t *testing.T, rec *httptest.ResponseRecorder) {
 	for _, c := range rec.Result().Cookies() {
 		cookies[c.Name] = c
 	}
-
-	access := cookies[auth.AccessCookie]
-	require.NotNil(t, access)
-	assert.NotEmpty(t, access.Value)
-	assert.Equal(t, "/", access.Path)
-
-	refresh := cookies[auth.RefreshCookie]
-	require.NotNil(t, refresh)
-	assert.NotEmpty(t, refresh.Value)
-	assert.Equal(t, refreshPath, refresh.Path)
+	require.Len(t, cookies, 2)
 
 	session := cookies[auth.SessionCookie]
 	require.NotNil(t, session)
-	assert.Equal(t, "1", session.Value)
-	assert.Equal(t, "/", session.Path)
-	assert.False(t, session.HttpOnly)
-	assert.True(t, session.Expires.Equal(refresh.Expires))
+	assert.NotEmpty(t, session.Value)
+	assert.True(t, session.HttpOnly)
 
-	for _, c := range []*http.Cookie{access, refresh} {
-		assert.True(t, c.HttpOnly, c.Name)
-	}
-	for _, c := range []*http.Cookie{access, refresh, session} {
+	flag := cookies[auth.FlagCookie]
+	require.NotNil(t, flag)
+	assert.Equal(t, "1", flag.Value)
+	assert.False(t, flag.HttpOnly)
+	assert.True(t, flag.Expires.Equal(session.Expires))
+
+	for _, c := range []*http.Cookie{session, flag} {
+		assert.Equal(t, "/", c.Path, c.Name)
 		assert.True(t, c.Secure, c.Name)
 		assert.Equal(t, http.SameSiteLaxMode, c.SameSite, c.Name)
 		assert.False(t, c.Expires.IsZero(), c.Name)

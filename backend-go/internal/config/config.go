@@ -18,22 +18,18 @@ const (
 	EnvProd Env = "prod"
 )
 
-const (
-	minJWTSecretBytes = 32
-	mappedPrefixBits  = 96
-)
+const mappedPrefixBits = 96
 
 type Config struct {
-	Env             Env
-	HTTPAddr        string
-	LogLevel        slog.Level
-	DatabaseURL     string
-	MigrateOnStart  bool
-	JWTSecret       string
-	AccessTokenTTL  time.Duration
-	RefreshTokenTTL time.Duration
-	CookieSecure    bool
-	TrustedProxies  []netip.Prefix
+	Env            Env
+	HTTPAddr       string
+	LogLevel       slog.Level
+	DatabaseURL    string
+	MigrateOnStart bool
+	SessionTTL     time.Duration
+	SessionMaxAge  time.Duration
+	CookieSecure   bool
+	TrustedProxies []netip.Prefix
 }
 
 func Load() (Config, error) {
@@ -41,15 +37,10 @@ func Load() (Config, error) {
 		Env:         Env(getenv("APP_ENV", string(EnvDev))),
 		HTTPAddr:    getenv("HTTP_ADDR", ":8080"),
 		DatabaseURL: os.Getenv("DATABASE_URL"),
-		JWTSecret:   os.Getenv("JWT_SECRET"),
 	}
 
 	if cfg.DatabaseURL == "" {
 		return Config{}, errors.New("DATABASE_URL is required")
-	}
-
-	if len(cfg.JWTSecret) < minJWTSecretBytes {
-		return Config{}, fmt.Errorf("JWT_SECRET must be at least %d bytes", minJWTSecretBytes)
 	}
 
 	if cfg.Env != EnvDev && cfg.Env != EnvProd {
@@ -67,14 +58,14 @@ func Load() (Config, error) {
 	if cfg.CookieSecure, err = parseBool("COOKIE_SECURE", "true"); err != nil {
 		return Config{}, err
 	}
-	if cfg.AccessTokenTTL, err = parseDuration("ACCESS_TOKEN_TTL", "15m"); err != nil {
+	if cfg.SessionTTL, err = parseDuration("SESSION_TTL", "720h"); err != nil {
 		return Config{}, err
 	}
-	if cfg.RefreshTokenTTL, err = parseDuration("REFRESH_TOKEN_TTL", "720h"); err != nil {
+	if cfg.SessionMaxAge, err = parseDuration("SESSION_MAX_AGE", "8760h"); err != nil {
 		return Config{}, err
 	}
-	if cfg.AccessTokenTTL > cfg.RefreshTokenTTL {
-		return Config{}, errors.New("ACCESS_TOKEN_TTL must not exceed REFRESH_TOKEN_TTL")
+	if cfg.SessionTTL > cfg.SessionMaxAge {
+		return Config{}, errors.New("SESSION_TTL must not exceed SESSION_MAX_AGE")
 	}
 	if cfg.TrustedProxies, err = parsePrefixes("TRUSTED_PROXIES"); err != nil {
 		return Config{}, err

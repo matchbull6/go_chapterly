@@ -16,6 +16,7 @@ import (
 
 	"github.com/matchbull6/go_chapterly/backend-go/internal/apperr"
 	"github.com/matchbull6/go_chapterly/backend-go/internal/db"
+	"github.com/matchbull6/go_chapterly/backend-go/internal/identity"
 )
 
 const (
@@ -23,12 +24,13 @@ const (
 	uniqueViolation    = "23505"
 	emailConstraint    = "users_email_key"
 	usernameConstraint = "users_username_key"
+	maxRenewInterval   = 24 * time.Hour
+	retireGrace        = time.Minute
 )
 
 var (
 	errInvalidCredentials = apperr.New(apperr.InvalidCredentials, "Invalid login or password")
-	errSessionNotFound    = apperr.New(apperr.Unauthorized, "Session is invalid or expired")
-	errSessionExpired     = apperr.New(apperr.Unauthorized, "Session is invalid or expired")
+	errNoSession          = errors.New("session not found")
 	errUserBanned         = apperr.New(apperr.UserBanned, "User is banned")
 )
 
@@ -38,10 +40,9 @@ type DB interface {
 }
 
 type Config struct {
-	JWTSecret  []byte
-	AccessTTL  time.Duration
-	RefreshTTL time.Duration
-	Password   PasswordParams
+	SessionTTL    time.Duration
+	SessionMaxAge time.Duration
+	Password      PasswordParams
 }
 
 type Service struct {
@@ -70,16 +71,21 @@ func NewService(conn DB, cfg Config) (*Service, error) {
 }
 
 type Client struct {
-	UserAgent string
-	IP        *netip.Addr
+	UserAgent    string
+	IP           *netip.Addr
+	SessionToken string
 }
 
 type Session struct {
-	User             db.User
-	AccessToken      string
-	AccessExpiresAt  time.Time
-	RefreshToken     string
-	RefreshExpiresAt time.Time
+	User      db.User
+	Token     string
+	ExpiresAt time.Time
+}
+
+type Access struct {
+	identity.Identity
+	ExpiresAt time.Time
+	Renewed   bool
 }
 
 type RegisterParams struct {
@@ -137,60 +143,73 @@ func (s *Service) Login(ctx context.Context, p LoginParams, c Client) (Session, 
 		return Session{}, errUserBanned
 	}
 
-	if err := s.q.UpdateLastLogin(ctx, user.ID); err != nil {
-		return Session{}, fmt.Errorf("update last login: %w", err)
-	}
-	return s.startSession(ctx, s.q, user, c)
-}
-
-func (s *Service) Refresh(ctx context.Context, refreshToken string, c Client) (Session, error) {
-	if refreshToken == "" {
-		return Session{}, errSessionNotFound
-	}
-
 	var sess Session
-	var rejected error
-	err := pgx.BeginFunc(ctx, s.db, func(tx pgx.Tx) error {
+	err = pgx.BeginFunc(ctx, s.db, func(tx pgx.Tx) error {
 		q := s.q.WithTx(tx)
-		old, err := q.DeleteSessionByHash(ctx, hashToken(refreshToken))
-		if errors.Is(err, pgx.ErrNoRows) {
-			return errSessionNotFound
+		if err := q.UpdateLastLogin(ctx, user.ID); err != nil {
+			return fmt.Errorf("update last login: %w", err)
 		}
-		if err != nil {
-			return fmt.Errorf("delete session: %w", err)
-		}
-		if !old.ExpiresAt.After(time.Now()) {
-			rejected = errSessionExpired
-			return nil
-		}
-
-		user, err := q.GetUserByID(ctx, old.UserID)
-		if err != nil {
-			return fmt.Errorf("get user: %w", err)
-		}
-		if user.IsBanned {
-			rejected = errUserBanned
-			return q.DeleteUserSessions(ctx, user.ID)
-		}
-
 		sess, err = s.startSession(ctx, q, user, c)
 		return err
 	})
 	if err != nil {
 		return Session{}, err
 	}
-	if rejected != nil {
-		return Session{}, rejected
-	}
 	return sess, nil
 }
 
-func (s *Service) Logout(ctx context.Context, refreshToken string) error {
-	if refreshToken == "" {
+func (s *Service) Authenticate(ctx context.Context, token string) (Access, error) {
+	now := time.Now()
+	row, err := s.q.GetSessionAccess(ctx, db.GetSessionAccessParams{
+		TokenHash:    hashToken(token),
+		CreatedAfter: now.Add(-s.cfg.SessionMaxAge),
+	})
+	if errors.Is(err, pgx.ErrNoRows) {
+		return Access{}, errNoSession
+	}
+	if err != nil {
+		return Access{}, fmt.Errorf("get session: %w", err)
+	}
+
+	if row.IsBanned {
+		if err := s.q.DeleteUserSessions(ctx, row.UserID); err != nil {
+			slog.WarnContext(ctx, "delete banned user sessions", "err", err)
+		}
+		return Access{}, errUserBanned
+	}
+
+	access := Access{
+		UserID:    row.UserID,
+		Role:      row.Role,
+		ExpiresAt: row.ExpiresAt,
+	}
+	renewInterval := min(maxRenewInterval, s.cfg.SessionTTL/2)
+	renewed := now.Add(s.cfg.SessionTTL)
+	if limit := row.CreatedAt.Add(s.cfg.SessionMaxAge); renewed.After(limit) {
+		renewed = limit
+	}
+	if renewed.Sub(row.ExpiresAt) <= renewInterval {
+		return access, nil
+	}
+
+	n, err := s.q.ExtendSession(ctx, db.ExtendSessionParams{ID: row.ID, ExpiresAt: renewed})
+	if err != nil {
+		slog.WarnContext(ctx, "extend session", "err", err)
+		return access, nil
+	}
+	if n == 0 {
+		return access, nil
+	}
+	access.ExpiresAt = renewed
+	access.Renewed = true
+	return access, nil
+}
+
+func (s *Service) Logout(ctx context.Context, token string) error {
+	if token == "" {
 		return nil
 	}
-	_, err := s.q.DeleteSessionByHash(ctx, hashToken(refreshToken))
-	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
+	if err := s.q.DeleteSessionByHash(ctx, hashToken(token)); err != nil {
 		return fmt.Errorf("delete session: %w", err)
 	}
 	return nil
@@ -245,31 +264,29 @@ func (s *Service) createUser(ctx context.Context, tx pgx.Tx, params db.CreateUse
 
 func (s *Service) startSession(ctx context.Context, q *db.Queries, user db.User, c Client) (Session, error) {
 	now := time.Now()
-	accessToken, accessExpiresAt, err := s.newAccessToken(user, now)
-	if err != nil {
-		return Session{}, err
+	if c.SessionToken != "" {
+		err := q.RetireSession(ctx, db.RetireSessionParams{
+			TokenHash: hashToken(c.SessionToken),
+			ExpiresAt: now.Add(retireGrace),
+		})
+		if err != nil {
+			return Session{}, fmt.Errorf("retire previous session: %w", err)
+		}
 	}
 
-	refreshToken := newRefreshToken()
-	refreshExpiresAt := now.Add(s.cfg.RefreshTTL)
-	err = q.CreateSession(ctx, db.CreateSessionParams{
-		UserID:           user.ID,
-		RefreshTokenHash: hashToken(refreshToken),
-		UserAgent:        c.UserAgent,
-		IP:               c.IP,
-		ExpiresAt:        refreshExpiresAt,
+	token := newSessionToken()
+	expiresAt := now.Add(s.cfg.SessionTTL)
+	err := q.CreateSession(ctx, db.CreateSessionParams{
+		UserID:    user.ID,
+		TokenHash: hashToken(token),
+		UserAgent: c.UserAgent,
+		IP:        c.IP,
+		ExpiresAt: expiresAt,
 	})
 	if err != nil {
 		return Session{}, fmt.Errorf("create session: %w", err)
 	}
-
-	return Session{
-		User:             user,
-		AccessToken:      accessToken,
-		AccessExpiresAt:  accessExpiresAt,
-		RefreshToken:     refreshToken,
-		RefreshExpiresAt: refreshExpiresAt,
-	}, nil
+	return Session{User: user, Token: token, ExpiresAt: expiresAt}, nil
 }
 
 func newUsername() string {

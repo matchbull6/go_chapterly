@@ -87,13 +87,14 @@ type Series struct {
 }
 
 type Session struct {
-	ID               uuid.UUID
-	UserID           uuid.UUID
-	RefreshTokenHash []byte
-	UserAgent        string
-	IP               *netip.Addr
-	ExpiresAt        time.Time
-	CreatedAt        time.Time
+	ID        uuid.UUID
+	UserID    uuid.UUID
+	TokenHash []byte
+	UserAgent string
+	IP        *netip.Addr
+	ExpiresAt time.Time
+	CreatedAt time.Time
+	RetiredAt *time.Time
 }
 
 type User struct {

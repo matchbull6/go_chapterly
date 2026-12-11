@@ -70,19 +70,15 @@ func run() error {
 	}
 
 	authSvc, err := auth.NewService(pool, auth.Config{
-		JWTSecret:  []byte(cfg.JWTSecret),
-		AccessTTL:  cfg.AccessTokenTTL,
-		RefreshTTL: cfg.RefreshTokenTTL,
-		Password:   auth.DefaultPasswordParams,
+		SessionTTL:    cfg.SessionTTL,
+		SessionMaxAge: cfg.SessionMaxAge,
+		Password:      auth.DefaultPasswordParams,
 	})
 	if err != nil {
 		return err
 	}
 
-	authH := auth.NewHandler(authSvc, auth.CookieConfig{
-		Secure:      cfg.CookieSecure,
-		RefreshPath: apiPrefix + "/auth",
-	})
+	authH := auth.NewHandler(authSvc, auth.CookieConfig{Secure: cfg.CookieSecure})
 	usersH := users.NewHandler(db.New(pool))
 	genresH := genres.NewHandler(db.New(pool))
 	booksH := books.NewHandler(db.New(pool))
@@ -96,7 +92,7 @@ func run() error {
 	})
 
 	srv := &http.Server{
-		Handler:           routes(cfg, pool, authSvc, authH, usersH, genresH, booksH),
+		Handler:           routes(cfg, pool, authH, usersH, genresH, booksH),
 		ReadHeaderTimeout: 5 * time.Second,
 		ReadTimeout:       15 * time.Second,
 		WriteTimeout:      writeTimeout,
