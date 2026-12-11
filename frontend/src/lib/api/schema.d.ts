@@ -32,34 +32,12 @@ export interface paths {
         put?: never;
         /**
          * Log out of the current session
-         * @description Deletes the session of the `refresh_token` cookie and clears the auth cookies.
+         * @description Deletes the session of the bearer token or the `session` cookie and clears the auth cookies.
          *     Cookies are cleared even on 500, when the session may still exist on the server.
-         *     A request without the cookie returns 204 without touching any session, so 204 alone
+         *     A request without a token returns 204 without touching any session, so 204 alone
          *     does not confirm server-side revocation.
          */
         post: operations["logout"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/auth/refresh": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Rotate the refresh token and issue a new access token
-         * @description Exchanges the `refresh_token` cookie for a new pair of tokens; the old refresh token stops working.
-         *     The auth cookies are cleared when the session has expired (401) or the user is banned (403).
-         *     A 401 for a missing, unknown or already rotated token leaves them: another tab may have rotated it.
-         */
-        post: operations["refresh"];
         delete?: never;
         options?: never;
         head?: never;
@@ -352,13 +330,6 @@ export interface components {
              */
             pages: number;
         };
-        RefreshResponse: {
-            /**
-             * Format: date-time
-             * @example 2026-12-05T10:15:00Z
-             */
-            access_expires_at: string;
-        };
         RegisterRequest: {
             /** @example Jane Doe */
             display_name: string;
@@ -429,7 +400,7 @@ export interface operations {
             /** @description Logged in, auth cookies set */
             200: {
                 headers: {
-                    /** @description Auth cookies: `access_token` and `refresh_token` (HttpOnly, SameSite=Lax) and `has_session` (readable by scripts, tells clients a session may exist; lives as long as `refresh_token`) */
+                    /** @description Auth cookies: `session` (HttpOnly, SameSite=Lax) and `has_session` (readable by scripts, tells clients a session may exist); both live as long as the session */
                     "Set-Cookie": string;
                     [name: string]: unknown;
                 };
@@ -516,60 +487,11 @@ export interface operations {
             /** @description Logged out, auth cookies cleared */
             204: {
                 headers: {
-                    /** @description Auth cookies: `access_token` and `refresh_token` (HttpOnly, SameSite=Lax) and `has_session` (readable by scripts, tells clients a session may exist; lives as long as `refresh_token`) */
+                    /** @description Auth cookies: `session` (HttpOnly, SameSite=Lax) and `has_session` (readable by scripts, tells clients a session may exist); both live as long as the session */
                     "Set-Cookie": string;
                     [name: string]: unknown;
                 };
                 content?: never;
-            };
-            /** @description Unexpected server error */
-            500: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-        };
-    };
-    refresh: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Tokens rotated, new auth cookies set */
-            200: {
-                headers: {
-                    /** @description Auth cookies: `access_token` and `refresh_token` (HttpOnly, SameSite=Lax) and `has_session` (readable by scripts, tells clients a session may exist; lives as long as `refresh_token`) */
-                    "Set-Cookie": string;
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["RefreshResponse"];
-                };
-            };
-            /** @description Not authenticated, invalid credentials or invalid session */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-            /** @description User is banned */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
             };
             /** @description Unexpected server error */
             500: {
@@ -598,7 +520,7 @@ export interface operations {
             /** @description User created, auth cookies set */
             201: {
                 headers: {
-                    /** @description Auth cookies: `access_token` and `refresh_token` (HttpOnly, SameSite=Lax) and `has_session` (readable by scripts, tells clients a session may exist; lives as long as `refresh_token`) */
+                    /** @description Auth cookies: `session` (HttpOnly, SameSite=Lax) and `has_session` (readable by scripts, tells clients a session may exist); both live as long as the session */
                     "Set-Cookie": string;
                     [name: string]: unknown;
                 };
@@ -691,6 +613,15 @@ export interface operations {
                     "application/json": components["schemas"]["BookList"];
                 };
             };
+            /** @description User is banned */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
             /** @description Request failed validation */
             422: {
                 headers: {
@@ -733,6 +664,15 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Book"];
+                };
+            };
+            /** @description User is banned */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
                 };
             };
             /** @description Not found */
@@ -785,6 +725,15 @@ export interface operations {
                     "application/json": components["schemas"]["Genre"][];
                 };
             };
+            /** @description User is banned */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
             /** @description Request failed validation */
             422: {
                 headers: {
@@ -825,6 +774,15 @@ export interface operations {
             };
             /** @description Not authenticated, invalid credentials or invalid session */
             401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description User is banned */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };

@@ -60,9 +60,12 @@ describe("useSession", () => {
     expect(get).toHaveBeenCalledWith("/users/me");
   });
 
-  it("returns null when the session is gone", async () => {
+  it.each([
+    [401, "the session is gone"],
+    [403, "the user is banned"],
+  ])("returns null on %i when %s", async (status) => {
     document.cookie = "has_session=1";
-    mockMe(401);
+    mockMe(status);
     const { result } = renderHook(() => useSession(), { wrapper });
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
     expect(result.current.data).toBeNull();

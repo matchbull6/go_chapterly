@@ -2,57 +2,54 @@ package auth
 
 import (
 	"errors"
-	"fmt"
 	"net/http"
 	"strings"
-
-	"github.com/jackc/pgx/v5"
 
 	"github.com/matchbull6/go_chapterly/backend-go/internal/httpx"
 	"github.com/matchbull6/go_chapterly/backend-go/internal/identity"
 )
 
-func (s *Service) Authenticate(next http.Handler) http.Handler {
+func (h *Handler) Authenticate(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		id, ok, err := s.identify(r)
-		if err != nil {
-			httpx.WriteError(w, r, err)
+		token, fromCookie := sessionToken(r)
+		if token == "" {
+			next.ServeHTTP(w, r)
 			return
 		}
-		if ok {
-			r = r.WithContext(identity.With(r.Context(), id))
+
+		access, err := h.svc.Authenticate(r.Context(), token)
+		switch {
+		case errors.Is(err, errNoSession):
+			if fromCookie {
+				h.clearCookies(w)
+			}
+		case errors.Is(err, errUserBanned):
+			if fromCookie {
+				h.clearCookies(w)
+			}
+			httpx.WriteError(w, r, err)
+			return
+		case err != nil:
+			httpx.WriteError(w, r, err)
+			return
+		default:
+			if fromCookie && access.Renewed {
+				h.setCookies(w, token, access.ExpiresAt)
+			}
+			r = r.WithContext(identity.With(r.Context(), access.Identity))
 		}
 		next.ServeHTTP(w, r)
 	})
 }
 
-func (s *Service) identify(r *http.Request) (identity.Identity, bool, error) {
-	token := bearerToken(r)
-	if token == "" {
-		if c, err := r.Cookie(AccessCookie); err == nil {
-			token = c.Value
-		}
+func sessionToken(r *http.Request) (string, bool) {
+	if token := bearerToken(r); token != "" {
+		return token, false
 	}
-	if token == "" {
-		return identity.Identity{}, false, nil
+	if c, err := r.Cookie(SessionCookie); err == nil && c.Value != "" {
+		return c.Value, true
 	}
-
-	userID, err := s.ParseAccessToken(token)
-	if err != nil {
-		return identity.Identity{}, false, nil
-	}
-
-	access, err := s.q.GetUserAccess(r.Context(), userID)
-	if errors.Is(err, pgx.ErrNoRows) {
-		return identity.Identity{}, false, nil
-	}
-	if err != nil {
-		return identity.Identity{}, false, fmt.Errorf("get user access: %w", err)
-	}
-	if access.IsBanned {
-		return identity.Identity{}, false, nil
-	}
-	return identity.Identity{UserID: userID, Role: access.Role}, true, nil
+	return "", false
 }
 
 func bearerToken(r *http.Request) string {

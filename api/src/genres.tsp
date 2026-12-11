@@ -46,5 +46,5 @@ namespace Genres {
     @doc("Language of `name`")
     @query
     locale?: Locale = Locale.en,
-  ): ListGenresOk | ValidationError | InternalError;
+  ): ListGenresOk | ValidationError | Forbidden | InternalError;
 }

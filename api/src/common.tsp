@@ -6,9 +6,7 @@ using OpenAPI;
 
 namespace Chapterly;
 
-model accessCookie is ApiKeyAuth<ApiKeyLocation.cookie, "access_token">;
-model refreshCookie is ApiKeyAuth<ApiKeyLocation.cookie, "refresh_token">;
-@extension("bearerFormat", "JWT")
+model sessionCookie is ApiKeyAuth<ApiKeyLocation.cookie, "session">;
 model bearerAuth {
   type: AuthType.http;
   scheme: "bearer";

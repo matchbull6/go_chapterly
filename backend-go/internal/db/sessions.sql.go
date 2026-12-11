@@ -14,22 +14,22 @@ import (
 )
 
 const createSession = `-- name: CreateSession :exec
-INSERT INTO sessions (user_id, refresh_token_hash, user_agent, ip, expires_at)
+INSERT INTO sessions (user_id, token_hash, user_agent, ip, expires_at)
 VALUES ($1, $2, $3, $4, $5)
 `
 
 type CreateSessionParams struct {
-	UserID           uuid.UUID
-	RefreshTokenHash []byte
-	UserAgent        string
-	IP               *netip.Addr
-	ExpiresAt        time.Time
+	UserID    uuid.UUID
+	TokenHash []byte
+	UserAgent string
+	IP        *netip.Addr
+	ExpiresAt time.Time
 }
 
 func (q *Queries) CreateSession(ctx context.Context, arg CreateSessionParams) error {
 	_, err := q.db.Exec(ctx, createSession,
 		arg.UserID,
-		arg.RefreshTokenHash,
+		arg.TokenHash,
 		arg.UserAgent,
 		arg.IP,
 		arg.ExpiresAt,
@@ -50,22 +50,14 @@ func (q *Queries) DeleteExpiredSessions(ctx context.Context) (int64, error) {
 	return result.RowsAffected(), nil
 }
 
-const deleteSessionByHash = `-- name: DeleteSessionByHash :one
+const deleteSessionByHash = `-- name: DeleteSessionByHash :exec
 DELETE FROM sessions
-WHERE refresh_token_hash = $1
-RETURNING user_id, expires_at
+WHERE token_hash = $1
 `
 
-type DeleteSessionByHashRow struct {
-	UserID    uuid.UUID
-	ExpiresAt time.Time
-}
-
-func (q *Queries) DeleteSessionByHash(ctx context.Context, refreshTokenHash []byte) (DeleteSessionByHashRow, error) {
-	row := q.db.QueryRow(ctx, deleteSessionByHash, refreshTokenHash)
-	var i DeleteSessionByHashRow
-	err := row.Scan(&i.UserID, &i.ExpiresAt)
-	return i, err
+func (q *Queries) DeleteSessionByHash(ctx context.Context, tokenHash []byte) error {
+	_, err := q.db.Exec(ctx, deleteSessionByHash, tokenHash)
+	return err
 }
 
 const deleteUserSessions = `-- name: DeleteUserSessions :exec
@@ -75,5 +67,80 @@ WHERE user_id = $1
 
 func (q *Queries) DeleteUserSessions(ctx context.Context, userID uuid.UUID) error {
 	_, err := q.db.Exec(ctx, deleteUserSessions, userID)
+	return err
+}
+
+const extendSession = `-- name: ExtendSession :execrows
+UPDATE sessions
+SET expires_at = $1
+WHERE id = $2
+  AND retired_at IS NULL
+`
+
+type ExtendSessionParams struct {
+	ExpiresAt time.Time
+	ID        uuid.UUID
+}
+
+func (q *Queries) ExtendSession(ctx context.Context, arg ExtendSessionParams) (int64, error) {
+	result, err := q.db.Exec(ctx, extendSession, arg.ExpiresAt, arg.ID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const getSessionAccess = `-- name: GetSessionAccess :one
+SELECT s.id, s.user_id, s.expires_at, s.created_at, u.role, u.is_banned
+FROM sessions s
+JOIN users u ON u.id = s.user_id
+WHERE s.token_hash = $1
+  AND s.expires_at > now()
+  AND s.created_at > $2
+`
+
+type GetSessionAccessParams struct {
+	TokenHash    []byte
+	CreatedAfter time.Time
+}
+
+type GetSessionAccessRow struct {
+	ID        uuid.UUID
+	UserID    uuid.UUID
+	ExpiresAt time.Time
+	CreatedAt time.Time
+	Role      string
+	IsBanned  bool
+}
+
+func (q *Queries) GetSessionAccess(ctx context.Context, arg GetSessionAccessParams) (GetSessionAccessRow, error) {
+	row := q.db.QueryRow(ctx, getSessionAccess, arg.TokenHash, arg.CreatedAfter)
+	var i GetSessionAccessRow
+	err := row.Scan(
+		&i.ID,
+		&i.UserID,
+		&i.ExpiresAt,
+		&i.CreatedAt,
+		&i.Role,
+		&i.IsBanned,
+	)
+	return i, err
+}
+
+const retireSession = `-- name: RetireSession :exec
+UPDATE sessions
+SET retired_at = now(),
+    expires_at = LEAST(expires_at, $1::timestamptz)
+WHERE token_hash = $2
+  AND retired_at IS NULL
+`
+
+type RetireSessionParams struct {
+	ExpiresAt time.Time
+	TokenHash []byte
+}
+
+func (q *Queries) RetireSession(ctx context.Context, arg RetireSessionParams) error {
+	_, err := q.db.Exec(ctx, retireSession, arg.ExpiresAt, arg.TokenHash)
 	return err
 }

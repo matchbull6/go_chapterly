@@ -14,7 +14,7 @@ export function hasSessionCookie(cookie: string) {
 async function fetchSessionUser(): Promise<User | null> {
   if (!hasSessionCookie(document.cookie)) return null;
   const { data, response } = await fetchClient.GET("/users/me");
-  if (response.status === 401) return null;
+  if (response.status === 401 || response.status === 403) return null;
   if (!data) throw new Error(`GET /users/me failed: ${response.status}`);
   return data;
 }

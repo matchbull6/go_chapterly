@@ -9,15 +9,11 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-const (
-	testDatabaseURL = "postgres://u:p@localhost:5432/db"
-	testJWTSecret   = "0123456789abcdef0123456789abcdef"
-)
+const testDatabaseURL = "postgres://u:p@localhost:5432/db"
 
 var keys = []string{
 	"APP_ENV", "HTTP_ADDR", "LOG_LEVEL", "DATABASE_URL", "MIGRATE_ON_START",
-	"JWT_SECRET", "ACCESS_TOKEN_TTL", "REFRESH_TOKEN_TTL", "COOKIE_SECURE",
-	"TRUSTED_PROXIES",
+	"SESSION_TTL", "SESSION_MAX_AGE", "COOKIE_SECURE", "TRUSTED_PROXIES",
 }
 
 func setRequired(t *testing.T) {
@@ -25,7 +21,6 @@ func setRequired(t *testing.T) {
 		t.Setenv(k, "")
 	}
 	t.Setenv("DATABASE_URL", testDatabaseURL)
-	t.Setenv("JWT_SECRET", testJWTSecret)
 }
 
 func TestLoadDefaults(t *testing.T) {
@@ -34,14 +29,13 @@ func TestLoadDefaults(t *testing.T) {
 	cfg, err := Load()
 	require.NoError(t, err)
 	require.Equal(t, Config{
-		Env:             EnvDev,
-		HTTPAddr:        ":8080",
-		LogLevel:        slog.LevelInfo,
-		DatabaseURL:     testDatabaseURL,
-		JWTSecret:       testJWTSecret,
-		AccessTokenTTL:  15 * time.Minute,
-		RefreshTokenTTL: 720 * time.Hour,
-		CookieSecure:    true,
+		Env:           EnvDev,
+		HTTPAddr:      ":8080",
+		LogLevel:      slog.LevelInfo,
+		DatabaseURL:   testDatabaseURL,
+		SessionTTL:    720 * time.Hour,
+		SessionMaxAge: 8760 * time.Hour,
+		CookieSecure:  true,
 	}, cfg)
 }
 
@@ -51,23 +45,22 @@ func TestLoadFromEnv(t *testing.T) {
 	t.Setenv("HTTP_ADDR", "127.0.0.1:9000")
 	t.Setenv("LOG_LEVEL", "debug")
 	t.Setenv("MIGRATE_ON_START", "true")
-	t.Setenv("ACCESS_TOKEN_TTL", "1h")
-	t.Setenv("REFRESH_TOKEN_TTL", "24h")
+	t.Setenv("SESSION_TTL", "24h")
+	t.Setenv("SESSION_MAX_AGE", "48h")
 	t.Setenv("COOKIE_SECURE", "false")
 	t.Setenv("TRUSTED_PROXIES", " 10.0.0.1, ::ffff:127.0.0.1 ,172.16.5.0/12,::ffff:192.168.0.0/112")
 
 	cfg, err := Load()
 	require.NoError(t, err)
 	require.Equal(t, Config{
-		Env:             EnvProd,
-		HTTPAddr:        "127.0.0.1:9000",
-		LogLevel:        slog.LevelDebug,
-		DatabaseURL:     testDatabaseURL,
-		MigrateOnStart:  true,
-		JWTSecret:       testJWTSecret,
-		AccessTokenTTL:  time.Hour,
-		RefreshTokenTTL: 24 * time.Hour,
-		CookieSecure:    false,
+		Env:            EnvProd,
+		HTTPAddr:       "127.0.0.1:9000",
+		LogLevel:       slog.LevelDebug,
+		DatabaseURL:    testDatabaseURL,
+		MigrateOnStart: true,
+		SessionTTL:     24 * time.Hour,
+		SessionMaxAge:  48 * time.Hour,
+		CookieSecure:   false,
 		TrustedProxies: []netip.Prefix{
 			netip.MustParsePrefix("10.0.0.1/32"),
 			netip.MustParsePrefix("127.0.0.1/32"),
@@ -85,11 +78,10 @@ func TestLoadInvalid(t *testing.T) {
 		{"unknown log level", "LOG_LEVEL", "verbose"},
 		{"missing database url", "DATABASE_URL", ""},
 		{"bad migrate flag", "MIGRATE_ON_START", "maybe"},
-		{"missing jwt secret", "JWT_SECRET", ""},
-		{"short jwt secret", "JWT_SECRET", "short"},
-		{"bad access ttl", "ACCESS_TOKEN_TTL", "15"},
-		{"negative refresh ttl", "REFRESH_TOKEN_TTL", "-1h"},
-		{"refresh ttl shorter than access", "REFRESH_TOKEN_TTL", "10m"},
+		{"bad session ttl", "SESSION_TTL", "15"},
+		{"negative session ttl", "SESSION_TTL", "-1h"},
+		{"bad session max age", "SESSION_MAX_AGE", "1y"},
+		{"session max age shorter than ttl", "SESSION_MAX_AGE", "24h"},
 		{"bad cookie flag", "COOKIE_SECURE", "yes please"},
 		{"bad trusted proxy", "TRUSTED_PROXIES", "127.0.0.1,localhost"},
 		{"too wide mapped proxy prefix", "TRUSTED_PROXIES", "::ffff:0:0/64"},

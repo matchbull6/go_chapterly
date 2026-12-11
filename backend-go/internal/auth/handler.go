@@ -1,7 +1,6 @@
 package auth
 
 import (
-	"errors"
 	"net/http"
 	"strings"
 	"time"
@@ -11,15 +10,13 @@ import (
 )
 
 const (
-	AccessCookie  = "access_token"
-	RefreshCookie = "refresh_token"
-	SessionCookie = "has_session"
+	SessionCookie = "session"
+	FlagCookie    = "has_session"
 	maxUserAgent  = 512
 )
 
 type CookieConfig struct {
-	Secure      bool
-	RefreshPath string
+	Secure bool
 }
 
 type Handler struct {
@@ -46,16 +43,12 @@ type AuthResponse struct {
 	User users.Response `json:"user"`
 }
 
-type RefreshResponse struct {
-	AccessExpiresAt time.Time `json:"access_expires_at"`
-}
-
 func (h *Handler) Register(w http.ResponseWriter, r *http.Request, req RegisterRequest) (AuthResponse, error) {
 	sess, err := h.svc.Register(r.Context(), RegisterParams(req), clientFrom(r))
 	if err != nil {
 		return AuthResponse{}, err
 	}
-	h.setCookies(w, sess)
+	h.setCookies(w, sess.Token, sess.ExpiresAt)
 	return AuthResponse{User: users.NewResponse(sess.User)}, nil
 }
 
@@ -64,49 +57,36 @@ func (h *Handler) Login(w http.ResponseWriter, r *http.Request, req LoginRequest
 	if err != nil {
 		return AuthResponse{}, err
 	}
-	h.setCookies(w, sess)
+	h.setCookies(w, sess.Token, sess.ExpiresAt)
 	return AuthResponse{User: users.NewResponse(sess.User)}, nil
 }
 
-func (h *Handler) Refresh(w http.ResponseWriter, r *http.Request, _ httpx.Empty) (RefreshResponse, error) {
-	sess, err := h.svc.Refresh(r.Context(), refreshToken(r), clientFrom(r))
-	if err != nil {
-		if errors.Is(err, errSessionExpired) || errors.Is(err, errUserBanned) {
-			h.clearCookies(w)
-		}
-		return RefreshResponse{}, err
-	}
-	h.setCookies(w, sess)
-	return RefreshResponse{AccessExpiresAt: sess.AccessExpiresAt.UTC()}, nil
-}
-
 func (h *Handler) Logout(w http.ResponseWriter, r *http.Request, _ httpx.Empty) (httpx.Empty, error) {
+	token, _ := sessionToken(r)
 	h.clearCookies(w)
-	return httpx.Empty{}, h.svc.Logout(r.Context(), refreshToken(r))
+	return httpx.Empty{}, h.svc.Logout(r.Context(), token)
 }
 
-func (h *Handler) setCookies(w http.ResponseWriter, s Session) {
-	http.SetCookie(w, h.cookie(AccessCookie, "/", s.AccessToken, s.AccessExpiresAt))
-	http.SetCookie(w, h.cookie(RefreshCookie, h.cookies.RefreshPath, s.RefreshToken, s.RefreshExpiresAt))
-	http.SetCookie(w, h.sessionCookie("1", s.RefreshExpiresAt))
+func (h *Handler) setCookies(w http.ResponseWriter, token string, expires time.Time) {
+	http.SetCookie(w, h.cookie(SessionCookie, token, expires))
+	http.SetCookie(w, h.flagCookie("1", expires))
 }
 
 func (h *Handler) clearCookies(w http.ResponseWriter) {
 	for _, c := range []*http.Cookie{
-		h.cookie(AccessCookie, "/", "", time.Time{}),
-		h.cookie(RefreshCookie, h.cookies.RefreshPath, "", time.Time{}),
-		h.sessionCookie("", time.Time{}),
+		h.cookie(SessionCookie, "", time.Time{}),
+		h.flagCookie("", time.Time{}),
 	} {
 		c.MaxAge = -1
 		http.SetCookie(w, c)
 	}
 }
 
-func (h *Handler) cookie(name, path, value string, expires time.Time) *http.Cookie {
+func (h *Handler) cookie(name, value string, expires time.Time) *http.Cookie {
 	return &http.Cookie{
 		Name:     name,
 		Value:    value,
-		Path:     path,
+		Path:     "/",
 		Expires:  expires,
 		HttpOnly: true,
 		Secure:   h.cookies.Secure,
@@ -114,21 +94,15 @@ func (h *Handler) cookie(name, path, value string, expires time.Time) *http.Cook
 	}
 }
 
-func (h *Handler) sessionCookie(value string, expires time.Time) *http.Cookie {
-	c := h.cookie(SessionCookie, "/", value, expires)
+func (h *Handler) flagCookie(value string, expires time.Time) *http.Cookie {
+	c := h.cookie(FlagCookie, value, expires)
 	c.HttpOnly = false
 	return c
 }
 
-func refreshToken(r *http.Request) string {
-	if c, err := r.Cookie(RefreshCookie); err == nil {
-		return c.Value
-	}
-	return ""
-}
-
 func clientFrom(r *http.Request) Client {
-	c := Client{UserAgent: r.UserAgent()}
+	token, _ := sessionToken(r)
+	c := Client{UserAgent: r.UserAgent(), SessionToken: token}
 	if len(c.UserAgent) > maxUserAgent {
 		c.UserAgent = strings.ToValidUTF8(c.UserAgent[:maxUserAgent], "")
 	}
