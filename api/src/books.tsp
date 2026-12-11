@@ -128,7 +128,7 @@ namespace Books {
     @doc("Language of genre names")
     @query
     locale?: Locale = Locale.en,
-  ): ListBooksOk | ValidationError | InternalError;
+  ): ListBooksOk | ValidationError | Forbidden | InternalError;
 
   @summary("Published book")
   @get
@@ -143,5 +143,5 @@ namespace Books {
     @doc("Language of genre names")
     @query
     locale?: Locale = Locale.en,
-  ): GetBookOk | ValidationError | NotFound | InternalError;
+  ): GetBookOk | ValidationError | Forbidden | NotFound | InternalError;
 }

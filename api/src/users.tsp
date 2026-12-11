@@ -38,5 +38,5 @@ namespace Users {
   @get
   @route("/me")
   @operationId("getMe")
-  op getMe(): GetMeOk | Unauthorized | InternalError;
+  op getMe(): GetMeOk | Unauthorized | Forbidden | InternalError;
 }

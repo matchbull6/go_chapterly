@@ -46,14 +46,8 @@ model AuthResponse {
   user: User;
 }
 
-@extension("additionalProperties", false)
-model RefreshResponse {
-  @example(utcDateTime.fromISO("2026-12-05T10:15:00Z"))
-  access_expires_at: utcDateTime;
-}
-
 alias AuthCookies = {
-  @doc("Auth cookies: `access_token` and `refresh_token` (HttpOnly, SameSite=Lax) and `has_session` (readable by scripts, tells clients a session may exist; lives as long as `refresh_token`)")
+  @doc("Auth cookies: `session` (HttpOnly, SameSite=Lax) and `has_session` (readable by scripts, tells clients a session may exist); both live as long as the session")
   @header("Set-Cookie")
   setCookie: string;
 };
@@ -70,13 +64,6 @@ model LoginOk {
   @statusCode _: 200;
   ...AuthCookies;
   @body body: AuthResponse;
-}
-
-@doc("Tokens rotated, new auth cookies set")
-model RefreshOk {
-  @statusCode _: 200;
-  ...AuthCookies;
-  @body body: RefreshResponse;
 }
 
 @doc("Logged out, auth cookies cleared")
@@ -117,28 +104,16 @@ namespace Auth {
     | RateLimited
     | InternalError;
 
-  @summary("Rotate the refresh token and issue a new access token")
-  @doc("""
-    Exchanges the `refresh_token` cookie for a new pair of tokens; the old refresh token stops working.
-    The auth cookies are cleared when the session has expired (401) or the user is banned (403).
-    A 401 for a missing, unknown or already rotated token leaves them: another tab may have rotated it.
-    """)
-  @post
-  @route("/refresh")
-  @useAuth(refreshCookie)
-  @operationId("refresh")
-  op refresh(): RefreshOk | Unauthorized | Forbidden | InternalError;
-
   @summary("Log out of the current session")
   @doc("""
-    Deletes the session of the `refresh_token` cookie and clears the auth cookies.
+    Deletes the session of the bearer token or the `session` cookie and clears the auth cookies.
     Cookies are cleared even on 500, when the session may still exist on the server.
-    A request without the cookie returns 204 without touching any session, so 204 alone
+    A request without a token returns 204 without touching any session, so 204 alone
     does not confirm server-side revocation.
     """)
   @post
   @route("/logout")
-  @useAuth(refreshCookie | NoAuth)
+  @useAuth(sessionCookie | bearerAuth | NoAuth)
   @operationId("logout")
   op logout(): LogoutOk | InternalError;
 }
