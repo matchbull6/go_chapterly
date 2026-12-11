@@ -89,6 +89,7 @@ func TestLoadInvalid(t *testing.T) {
 		{"short jwt secret", "JWT_SECRET", "short"},
 		{"bad access ttl", "ACCESS_TOKEN_TTL", "15"},
 		{"negative refresh ttl", "REFRESH_TOKEN_TTL", "-1h"},
+		{"refresh ttl shorter than access", "REFRESH_TOKEN_TTL", "10m"},
 		{"bad cookie flag", "COOKIE_SECURE", "yes please"},
 		{"bad trusted proxy", "TRUSTED_PROXIES", "127.0.0.1,localhost"},
 		{"too wide mapped proxy prefix", "TRUSTED_PROXIES", "::ffff:0:0/64"},
